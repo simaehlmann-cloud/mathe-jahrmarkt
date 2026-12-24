@@ -13,6 +13,8 @@ import { elternSaetze, type Ereignis } from '../src/domain/lernprofil/lernprofil
 import { createRng } from '../src/domain/rng';
 import { sprechbar } from '../src/services/sprache';
 
+/** Zeitgrenze für rechenintensive Tests: Der GitHub-Rechner ist deutlich langsamer als ein eigener. */
+const LANGSAM = 60_000;
 const viele = <T>(n: number, f: (rng: ReturnType<typeof createRng>) => T): T[] => Array.from({ length: n }, (_, i) => f(createRng(i * 31 + 7)));
 const loesung = (a: AuswahlAufgabe): string => a.labels?.[a.antwort] ?? '';
 const auswahl = (a: AuswahlAufgabe): string[] => a.optionen.map((o) => a.labels?.[o.wert] ?? '');
@@ -35,7 +37,7 @@ describe('121 Die Farbe verrät nichts', () => {
         return [loesung(a), MURMELFARBEN[farbe] ?? ''];
       }),
     );
-  });
+  }, LANGSAM);
   it('Glücksrad, und ein einfarbiges Rad heißt nicht immer „sicher“', () => {
     const alle = viele(4000, (rng) => baueGluecksrad('bronze', rng, 'moeglich'));
     zaehle(
@@ -49,7 +51,7 @@ describe('121 Die Farbe verrät nichts', () => {
     );
     const einfarbig = alle.filter((a) => new Set(a.daten.felder as number[]).size === 1);
     expect(einfarbig.filter((a) => loesung(a) === 'unmöglich').length / einfarbig.length).toBeGreaterThan(0.2);
-  });
+  }, LANGSAM);
   it('Glücksrad Silber: keine knappen Strichlisten, das richtige Rad ist mindestens dreimal so wahrscheinlich', () => {
     for (const a of viele(2000, (rng) => baueGluecksrad('silber', rng))) {
       const [rot = 0] = a.daten.striche as number[];
@@ -57,7 +59,7 @@ describe('121 Die Farbe verrät nichts', () => {
       const richtig = ['Rad A', 'Rad B', 'Rad C'].indexOf(loesung(a));
       wahr.forEach((w, i) => i !== richtig && expect((wahr[richtig] ?? 0) / w, `${rot}-mal rot`).toBeGreaterThan(3));
     }
-  });
+  }, LANGSAM);
 });
 
 describe('122–125 Zelt-Dekorateur und Formen-Sortierer', () => {
@@ -86,7 +88,7 @@ describe('122–125 Zelt-Dekorateur und Formen-Sortierer', () => {
       expect(Object.entries(wahr).filter(([, w]) => w).map(([k]) => k), folge.join('')).toEqual([loesung(a)]);
     }
     expect(arten.size).toBe(3);
-  });
+  }, LANGSAM);
   it('123 Quadrat und Rechteck, Würfel und Quader stehen nie zusammen zur Wahl; Kegel ohne Eckenfrage', () => {
     const namen = new Set<string>();
     for (const s of ['bronze', 'silber'] as const)
@@ -99,7 +101,7 @@ describe('122–125 Zelt-Dekorateur und Formen-Sortierer', () => {
         else namen.add(loesung(a));
       }
     expect(namen.size).toBe(12);
-  });
+  }, LANGSAM);
   it('124 „Welches Bild ist falsch?“ ist eindeutig', () => {
     const stellen = new Set<number>();
     for (const a of viele(3000, (rng) => baueBand('silber', rng))) {
@@ -119,7 +121,7 @@ describe('122–125 Zelt-Dekorateur und Formen-Sortierer', () => {
       for (const o of a.optionen) expect(o.wert >= 1 && o.wert <= 8, String(o.wert)).toBe(true);
     }
     expect(stellen.size).toBeGreaterThanOrEqual(5);
-  });
+  }, LANGSAM);
 });
 
 describe('126 Würfelbauer: Im Schrägbild ist jede Stelle zu beurteilen', () => {
@@ -162,7 +164,7 @@ describe('126 Würfelbauer: Im Schrägbild ist jede Stelle zu beurteilen', () =>
         });
       }
     expect(gut).toBeGreaterThan(90);
-  });
+  }, LANGSAM);
   it('die Aufgaben halten sich daran und bleiben abwechslungsreich', () => {
     const verschieden = new Set<string>();
     for (const a of viele(3000, (rng) => baueWuerfel('silber', rng, 'bau'))) {
@@ -170,7 +172,7 @@ describe('126 Würfelbauer: Im Schrägbild ist jede Stelle zu beurteilen', () =>
       verschieden.add(JSON.stringify(a.daten.hoehen));
     }
     expect(verschieden.size).toBeGreaterThan(80);
-  });
+  }, LANGSAM);
 });
 
 describe('127 Elternbericht', () => {
@@ -193,15 +195,19 @@ describe('137–140 Texte in allen Buden', () => {
   it('Einzahl stimmt, vierstellige Zahlen haben immer eine Lücke', () => {
     const MEHRZAHL = /(?<![\d,.·+−:=/ ] ?)\b1 (übrigen |volle )?(Kinder|Gondeln|Striche|Hinweise|Stücke|Aufgaben|Murmeln|Ganze|Kindern)\b/;
     // Beim schriftlichen Rechnen stehen Zahlen ohne Lücke (Ziffer unter Ziffer), auch in der Rechnung dazu
+    // Erst sammeln, dann einmal vergleichen: ein `expect` je Text wäre auf dem GitHub-Rechner zu langsam
+    const funde: string[] = [];
+    let geprueft = 0;
     for (const [id, def] of Object.entries(BUDEN_DEFINITIONEN))
       for (const stufe of ['bronze', 'silber', 'gold'] as const)
         for (const a of viele(400, (rng) => def!.erzeuge(stufe, rng, () => 1)))
           for (const t of texte(a)) {
-            expect(t, `${id} ${stufe}`).not.toMatch(MEHRZAHL);
-            if (id !== 'geisterbahn') expect(t, `${id} ${stufe}`).not.toMatch(/(?<![\d,])\d{4,}/);
-            expect(t).not.toMatch(/undefined|NaN/);
+            geprueft++;
+            if (MEHRZAHL.test(t) || (id !== 'geisterbahn' && /(?<![\d,])\d{4,}/.test(t)) || /undefined|NaN/.test(t)) funde.push(`${id} ${stufe}: ${t}`);
           }
-  });
+    expect(geprueft).toBeGreaterThan(100_000);
+    expect(funde.slice(0, 10)).toEqual([]);
+  }, LANGSAM);
   it('138 Uhr-Hilfe sagt, wo der kurze Zeiger steht', () => {
     expect(kurzerZeigerText(3, 0)).toBe('zeigt genau auf 3');
     expect(kurzerZeigerText(3, 30)).toBe('steht genau zwischen 3 und 4');

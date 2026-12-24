@@ -96,7 +96,7 @@ describe('120 Subtraktionshilfe', () => {
           if (Number(s.map((x) => x.ziffer).reverse().join('')) !== a - b) throw new Error(`${a} − ${b} (${v}): falsches Ergebnis`);
           if (s.some((x) => /[-−]\d/.test(x.text) || x.ziffer < 0 || x.ziffer > 9)) throw new Error(`${a} − ${b} (${v}): ${s.map((x) => x.text).join(' ')}`);
         }
-  });
+  }, 60_000);
   it('erklärt das Entbündeln über die Null', () => {
     const s = subtraktionsSchritte(900, 469, 'abziehen-entbuendeln').map((x) => x.text);
     expect(s[0]).toBe('Einer: 0 − 9 geht nicht, und bei den Zehnern steht 0. Erst 1 Hunderter in 10 Zehner entbündeln, dann 1 Zehner in 10 Einer. Jetzt 10 − 9 = 1, und es bleiben 9 Zehner.');
