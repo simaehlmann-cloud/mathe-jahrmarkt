@@ -4,10 +4,11 @@
  */
 import { Capacitor } from '@capacitor/core';
 import type { Ampel, Baustein } from '../domain/elternbericht';
+import { alleTexte, pdfSchrift, zusammengesetzt } from './pdfschrift';
 
 const TINTE: [number, number, number] = [31, 42, 107];
 const WEICH: [number, number, number] = [90, 98, 140];
-const ROT: [number, number, number] = [226, 58, 78];
+const ROT: [number, number, number] = [217, 47, 69];
 const GRUEN: [number, number, number] = [63, 174, 106];
 const BLAU: [number, number, number] = [60, 120, 216];
 const SPUR: [number, number, number] = [232, 235, 244];
@@ -22,7 +23,7 @@ const AMPEL: Readonly<Record<Ampel, [number, number, number]>> = {
 };
 
 /** Erzeugt das PDF und liefert es als Bytes. `quer`: A4 quer (breite Tabellen wie die Klassenübersicht). */
-export async function berichtPdf(bausteine: readonly Baustein[], optionen: { quer?: boolean; titel?: string } = {}): Promise<Uint8Array> {
+export async function berichtPdf(inhalt: readonly Baustein[], optionen: { quer?: boolean; titel?: string } = {}): Promise<Uint8Array> {
   const { jsPDF } = await import('jspdf');
   const quer = optionen.quer === true;
   const SEITE_B = quer ? 297 : 210;
@@ -31,6 +32,8 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
   const UNTEN = SEITE_H - 18;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: quer ? 'landscape' : 'portrait' });
   doc.setProperties({ title: optionen.titel ?? 'Mathe-Jahrmarkt – Bericht', creator: 'Mathe-Jahrmarkt' });
+  const bausteine = zusammengesetzt(inhalt);
+  const schrift = await pdfSchrift(doc, alleTexte(bausteine));
   let y = RAND;
   const platz = (h: number): void => {
     if (y + h > UNTEN) {
@@ -39,7 +42,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
     }
   };
   const text = (t: string, groesse: number, stil: 'normal' | 'bold', farbe: [number, number, number], einzug = 0, abstand = 1.5): void => {
-    doc.setFont('helvetica', stil);
+    doc.setFont(schrift, stil);
     doc.setFontSize(groesse);
     doc.setTextColor(...farbe);
     const zeilen = doc.splitTextToSize(t, BREITE - einzug) as string[];
@@ -92,7 +95,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
         const balkenBreite = BREITE - nameBreite - textBreite - 4;
         for (const z of b.zeilen) {
           platz(7);
-          doc.setFont('helvetica', 'normal');
+          doc.setFont(schrift, 'normal');
           doc.setFontSize(10);
           doc.setTextColor(...TINTE);
           const name = (doc.splitTextToSize(z.name, nameBreite - 2) as string[])[0] ?? '';
@@ -113,14 +116,14 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
         break;
       }
       case 'tabelle': {
-        const schrift = b.spalten.length > 10 ? 7.5 : 9;
-        const zh = schrift * 0.42 + 2.4;
-        doc.setFontSize(schrift);
+        const groesse = b.spalten.length > 10 ? 7.5 : 9;
+        const zh = groesse * 0.42 + 2.4;
+        doc.setFontSize(groesse);
         // Spaltenbreite nach dem längsten Eintrag (Kopf fett), dann auf die Seitenbreite gestreckt bzw. gestaucht
         const breiten = b.spalten.map((kopf, i) => {
-          doc.setFont('helvetica', 'bold');
+          doc.setFont(schrift, 'bold');
           let w = doc.getTextWidth(kopf);
-          doc.setFont('helvetica', 'normal');
+          doc.setFont(schrift, 'normal');
           for (const z of b.zeilen) w = Math.max(w, doc.getTextWidth(z.zellen[i] ?? ''));
           return Math.min(i === 0 ? 46 : 40, w + 3);
         });
@@ -134,7 +137,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
         const kopf = (): void => {
           doc.setFillColor(...SPUR);
           doc.rect(RAND, y, BREITE, zh, 'F');
-          doc.setFont('helvetica', 'bold');
+          doc.setFont(schrift, 'bold');
           doc.setTextColor(...TINTE);
           let x = RAND;
           b.spalten.forEach((t, i) => {
@@ -149,7 +152,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
           if (y + zh > UNTEN) {
             doc.addPage();
             y = RAND;
-            doc.setFontSize(schrift);
+            doc.setFontSize(groesse);
             kopf();
           }
           let x = RAND;
@@ -164,7 +167,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
               doc.setFillColor(...AMPEL[a]);
               doc.rect(x + 0.3, y + 0.3, w - 0.6, zh - 0.6, 'F');
             }
-            doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+            doc.setFont(schrift, i === 0 ? 'bold' : 'normal');
             doc.setTextColor(...TINTE);
             zelle(t, x, w);
             x += w;
@@ -192,7 +195,7 @@ export async function berichtPdf(bausteine: readonly Baustein[], optionen: { que
   const seiten = doc.getNumberOfPages();
   for (let i = 1; i <= seiten; i++) {
     doc.setPage(i);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(schrift, 'normal');
     doc.setFontSize(9);
     doc.setTextColor(...WEICH);
     doc.text(`Mathe-Jahrmarkt – Fit für Klasse 5 · Seite ${i} von ${seiten}`, RAND, SEITE_H - 9);

@@ -971,7 +971,7 @@ export const INSEL_AUFTRAEGE: readonly InselAuftrag[] = [
     id: 'rechteck12',
     grundstueck: 'd',
     titel: 'Rechteck mit 12 Feldern',
-    text: 'Lege auf Bauplatz D ein Rechteck aus genau 12 Blöcken auf den Boden – lückenlos, aber kein Quadrat.',
+    text: 'Lege auf Bauplatz D ein Rechteck aus genau 12 Blöcken auf den Boden – lückenlos, aber kein Quadrat. Bau vorher ab, was dort noch steht.',
     tipp: '12 = 2 · 6 = 3 · 4. Ein Rechteck mit 3 Reihen zu je 4 Feldern hat 12 Felder.',
     pruefe: (s, g) => {
       const belegt = felder(g).filter(([x, y]) => bodenBlock(s, x, y) !== null);

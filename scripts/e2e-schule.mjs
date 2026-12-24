@@ -252,7 +252,7 @@ try {
   // Klassenliste weitergeben
   await p.getByRole('button', { name: 'Daten austauschen' }).click();
   const liste = await herunterladen(p, 'Klassenliste weitergeben');
-  pruefe(liste.name.endsWith('.jahrmarkt') && !readFileSync(liste.pfad, 'utf8').includes('Mia'), `Klassenliste verschlüsselt (${liste.name})`);
+  pruefe(liste.name.endsWith('.jahrmarkt') && !readFileSync(liste.pfad, 'utf8').includes('"name"'), `Klassenliste verschlüsselt (${liste.name})`);
   // Eigene Ergebnisse lassen sich nicht hier einsammeln
   const eigene = await herunterladen(p, 'Ergebnisse weitergeben');
   await p.locator('input[type=file]').setInputFiles(eigene.pfad);

@@ -18,6 +18,7 @@ import {
   klasseAnlegen,
   klasseLoeschen,
   klassenMitKindern,
+  kurzerName,
   namenAusText,
   passwoerterNeu,
   profilAendern,
@@ -128,9 +129,25 @@ describe('Klassen und Kinder verwalten', () => {
   });
   it('Namensliste: Zeilen, Kommas, Doppelte, zu lange Namen', () => {
     const n = namenAusText('Mia S.\nJonas K.; Aylin T.,\n\n mia s. \nEinSehrSehrLangerVorname X.', ['Jonas K.']);
-    expect(n.namen).toEqual(['Mia S.', 'Aylin T.', 'EinSehrSehrLange']);
+    expect(n.namen).toEqual(['Mia S.', 'Aylin T.', 'EinSehrSehrLa X.']);
     expect(n.doppelt).toEqual(['Jonas K.', 'mia s.']);
-    expect(n.gekuerzt).toEqual(['EinSehrSehrLange']);
+    expect(n.gekuerzt).toEqual(['EinSehrSehrLa X.']);
+  });
+  it('Lange Namen: Vorname und Anfangsbuchstabe, verschiedene Kinder bleiben verschieden', () => {
+    expect(kurzerName('Mia Schneider')).toBe('Mia Schneider');
+    expect(kurzerName('Anna Lena Müller-Lüdenscheidt')).toBe('Anna Lena M.');
+    expect(kurzerName('Maximilian Alexander von Berg')).toBe('Maximilian B.');
+    expect(kurzerName('Şeyma Yıldız-Öztürkoğlu')).toBe('Şeyma Y.');
+    expect(kurzerName('Donaudampfschifffahrt')).toBe('Donaudampfschiff');
+    const liste = 'Maximilian Alexander\nMaximilian Alexandra\nMaximilian Altenberger\nMia S.';
+    const n = namenAusText(liste);
+    expect(n.namen).toEqual(['Maximilian A.', 'Maximilian A. 2', 'Maximilian A. 3', 'Mia S.']);
+    expect(n.gekuerzt).toEqual(['Maximilian A.', 'Maximilian A. 2', 'Maximilian A. 3']);
+    expect(n.doppelt).toEqual([]);
+    for (const x of n.namen) expect([...x].length).toBeLessThanOrEqual(16);
+    // Dieselbe Liste noch einmal eingefügt legt niemanden doppelt an, derselbe Name zweimal auch nicht
+    expect(namenAusText(liste, n.namen).namen).toEqual([]);
+    expect(namenAusText('Maximilian Alexander\nmaximilian  alexander').namen).toEqual(['Maximilian A.']);
   });
   it('Kinder anlegen: Bildpasswort, Klasse, Figur noch offen; höchstens 32 je Gerät', () => {
     const { b, klasse } = mitKlasse(30);

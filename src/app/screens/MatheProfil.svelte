@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
   import { BUDEN } from '../../domain/buden';
   import { KOMPETENZEN, KOMPETENZ_REIHENFOLGE } from '../../domain/kompetenzen/modell';
   import { STATUS_TEXT, einschaetzen, type Status } from '../../domain/lernprofil/lernprofil';
@@ -34,8 +35,8 @@
           <h2>{p.name}</h2>
           <button class="ticket hell gestalten" onclick={() => app.zeige({ name: 'figur', von: 'profil' })}>Figur gestalten</button>
         </div>
-        <div class="rangleiste" aria-label="Rang {r.name}, {r.sterne} Sterne{r.naechster ? `, noch ${r.fehlen} bis ${r.naechster}` : ''}">
-          <p class="rangname"><Icon name="stern" groesse={22} /> {r.name} <small>· {r.sterne} Sterne</small></p>
+        <div class="rangleiste" aria-label="Rang {r.name}, {mehrzahl(r.sterne, 'Stern', 'Sterne')}{r.naechster ? `, noch ${r.fehlen} bis ${r.naechster}` : ''}">
+          <p class="rangname"><Icon name="stern" groesse={22} /> {r.name} <small>· {mehrzahl(r.sterne, 'Stern', 'Sterne')}</small></p>
           <ol aria-hidden="true">
             {#each RAENGE as x, i (x.name)}<li class:erreicht={i <= r.stufe} title={x.name}></li>{/each}
           </ol>

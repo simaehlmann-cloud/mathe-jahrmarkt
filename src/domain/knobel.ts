@@ -118,7 +118,7 @@ const KOMBI: Bauer = (rng, stufe) => {
     id: 'eis', titel: 'Eisbude', kompetenz: 'daten',
     geschichte: `An der Eisbude gibt es ${sorten} Sorten und ${waffeln} Waffeln (klein, groß${waffeln === 3 ? ', Schoko' : ''}).${extra === 2 ? ' Dazu darf man wählen: mit oder ohne Sahne.' : ''} Du nimmst eine Kugel. Wie viele verschiedene Eis kannst du bestellen?`,
     schritte: [
-      { frage: 'Wie viele Möglichkeiten gibt es mit der kleinen Waffel?', antwort: sorten, einheit: '', tipp: 'Jede Sorte passt in die kleine Waffel.', loesung: `${sorten} Sorten → ${sorten} Möglichkeiten` },
+      { frage: `Wie viele Möglichkeiten gibt es mit der kleinen Waffel${extra === 2 ? ' ohne Sahne' : ''}?`, antwort: sorten, einheit: '', tipp: 'Jede Sorte passt in die kleine Waffel.', loesung: `${sorten} Sorten → ${sorten} Möglichkeiten` },
       { frage: `Wie viele Möglichkeiten gibt es insgesamt?`, antwort: sorten * waffeln * extra, einheit: '', tipp: `Für jede Waffel gibt es wieder ${sorten} Möglichkeiten${extra === 2 ? ' – und jede mit oder ohne Sahne' : ''}.`, loesung: `${sorten} · ${waffeln}${extra === 2 ? ' · 2' : ''} = ${sorten * waffeln * extra}` },
     ],
   };

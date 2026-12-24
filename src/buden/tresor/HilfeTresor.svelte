@@ -2,6 +2,7 @@
   import type { TresorAufgabe } from '../../domain/aufgaben/typen';
   import HilfeRahmen from '../gemeinsam/HilfeRahmen.svelte';
   import type { HilfeProps } from '../typen';
+  import { mehrzahl } from '../../domain/mehrzahl';
 
   /**
    * Hilfe am Tresor. Rätsel: die eigene Zahl Hinweis für Hinweis prüfen (✓ / ✗).
@@ -24,7 +25,7 @@
         ]
       : [
           `Du hast ${gewaehlt} gewählt. Wir prüfen deine Zahl mit jedem Hinweis.`,
-          `${pruefung.filter((p) => !p.ok).length} Hinweise passen nicht. Die gesuchte Zahl erfüllt alle Hinweise.`,
+          `${mehrzahl(pruefung.filter((p) => !p.ok).length, 'Hinweis passt', 'Hinweise passen')} nicht. Die gesuchte Zahl erfüllt alle Hinweise.`,
           'Jetzt du: Welche Zahl passt zu allen Hinweisen?',
         ],
   );
@@ -85,7 +86,7 @@
   }
   .liste span {
     font-weight: 900;
-    color: var(--wiese);
+    color: var(--wiese-dunkel);
   }
   .liste .nein span {
     color: var(--markise);

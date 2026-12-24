@@ -2,6 +2,7 @@ import type { Stufe } from '../buden';
 import type { Rng } from '../rng';
 import type { Fehler } from './auswahl';
 import { auswahlAufgabe, codeAuswahl } from './baukasten';
+import { mehrzahl } from '../mehrzahl';
 import type { AuswahlAufgabe } from './typen';
 
 /** Musterbahn und Forschergasse (KC: Muster und Strukturen; Daten und Zufall). */
@@ -169,9 +170,9 @@ export function baueRiesenrad(stufe: Stufe, rng: Rng, form?: string): AuswahlAuf
       {
         bude: 'riesenradtechniker', form: f, stufe, text: `${kinder} Kinder, ${pro} pro Gondel`, sprechtext: `${kinder} Kinder wollen fahren. In jede Gondel passen ${pro}. Wie viele Gondeln braucht man mindestens?`,
         antwort, fehler: [{ wert: voll, fehlerArt: 'sonstige' }, { wert: rest, fehlerArt: 'sonstige' }, { wert: antwort + 1, fehlerArt: 'sonstige' }],
-        format: (w) => `${w} Gondeln`, frei: true, kompetenz: 'operationsverstaendnis', dimension: 'anwendung',
+        format: (w) => mehrzahl(w, 'Gondel', 'Gondeln'), frei: true, kompetenz: 'operationsverstaendnis', dimension: 'anwendung',
         idee: 'Teile die Kinder auf die Gondeln auf. Bleiben Kinder übrig, brauchen sie noch eine Gondel.',
-        schritte: [`${kinder} : ${pro} = ${voll} Rest ${rest}`, `${voll} volle Gondeln und eine für die ${rest} übrigen Kinder: ${antwort} Gondeln.`],
+        schritte: [`${kinder} : ${pro} = ${voll} Rest ${rest}`, `${voll} volle Gondeln und eine für ${rest === 1 ? 'das übrige Kind' : `die ${rest} übrigen Kinder`}: ${antwort} Gondeln.`],
         daten: { gondeln: antwort, pro, verdeckt: true, kinder, anzeige: 'einheit', einheit: 'Gondeln' },
       },
       rng,
@@ -225,28 +226,33 @@ export function baueMurmeln(stufe: Stufe, rng: Rng, form?: string): AuswahlAufga
     );
   }
   const anzahl = MURMELFARBEN.map(() => 0);
-  const farben = rng.int(1, 3);
-  for (let i = 0; i < farben; i++) anzahl[i] = rng.int(1, 7);
+  const sorten = rng.int(1, 3);
+  for (let i = 0; i < sorten; i++) anzahl[i] = rng.int(1, 7);
   if (f === 'moeglich') {
     // Frage nach einer Farbe: alle sind diese Farbe (sicher), einige (möglich), keine (unmöglich)
     const art = rng.pick(['sicher', 'möglich', 'unmöglich']);
-    let farbe = 0;
+    let platz = 3;
     if (art === 'sicher') {
       anzahl.fill(0);
       anzahl[0] = rng.int(3, 8);
-      farbe = 0;
+      platz = 0;
     } else if (art === 'möglich') {
       anzahl[1] = Math.max(anzahl[1] ?? 0, 2);
-      farbe = 1;
-    } else farbe = 3;
+      platz = 1;
+    }
+    // Farben mischen, sonst wäre Rot immer sicher und Gelb immer unmöglich: Die Tüte zählt, nicht die Farbe
+    const farben = rng.shuffle(MURMELFARBEN.map((_, i) => i));
+    const gemischt = MURMELFARBEN.map(() => 0);
+    farben.forEach((ziel, i) => (gemischt[ziel] = anzahl[i] ?? 0));
+    const farbe = farben[platz] ?? 0;
     const c = codeAuswahl([art, ...['sicher', 'möglich', 'unmöglich'].filter((x) => x !== art)], 0, rng);
     return auswahlAufgabe(
       {
         bude: 'murmellabor', form: f, stufe, text: `Eine ${MURMELFARBEN[farbe]}e Murmel ziehen ist …`, ...c, anzahl: 3,
         kompetenz: 'daten', dimension: 'wissen',
         idee: 'Sicher: Es kommt immer so. Möglich: Es kann so kommen, muss aber nicht. Unmöglich: Es kann gar nicht so kommen.',
-        schritte: [`In der Tüte sind ${anzahl.map((n, i) => (n ? `${n} ${MURMELFARBEN[i]}e` : '')).filter(Boolean).join(', ')}.`, `Eine ${MURMELFARBEN[farbe]}e zu ziehen ist ${art}.`],
-        daten: { anzahl },
+        schritte: [`In der Tüte ${gemischt.reduce((s, n) => s + n, 0) === 1 ? 'ist' : 'sind'} ${gemischt.map((n, i) => (n ? `${n} ${MURMELFARBEN[i]}e` : '')).filter(Boolean).join(', ')}.`, `Eine ${MURMELFARBEN[farbe]}e zu ziehen ist ${art}.`],
+        daten: { anzahl: gemischt },
       },
       rng,
     );

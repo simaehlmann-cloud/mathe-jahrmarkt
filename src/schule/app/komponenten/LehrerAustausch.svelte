@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../../domain/mehrzahl';
   import {
     TYP_ERGEBNISSE,
     TYP_KLASSENLISTE,
@@ -79,7 +80,7 @@
         r = ergebnisseEinsammeln(b, inhalt, Date.now());
         return r.bestand;
       }, { ...keineAenderung(), kopf: true, sammlung: true });
-      return `${name}: Ergebnisse von ${u.von || 'einem iPad'} eingesammelt (${r?.kinder ?? 0} Kinder${r?.ersetzt ? ', ältere ersetzt' : ''}).`;
+      return `${name}: Ergebnisse von ${u.von || 'einem iPad'} eingesammelt (${mehrzahl(r?.kinder ?? 0, 'Kind', 'Kinder')}${r?.ersetzt ? ', ältere ersetzt' : ''}).`;
     }
     throw new Error(`${name}: Diese Datei kennt die App nicht.`);
   }
@@ -183,7 +184,7 @@
       <fieldset>
         <legend>Welche Klassen?</legend>
         {#each schule?.klassen ?? [] as k (k.id)}
-          <label class="schalter"><input type="checkbox" value={k.id} bind:group={auswahl} /> {k.name} ({app.bestand.profile.filter((p) => p.klasse === k.id).length} Kinder)</label>
+          <label class="schalter"><input type="checkbox" value={k.id} bind:group={auswahl} /> {k.name} ({mehrzahl(app.bestand.profile.filter((p) => p.klasse === k.id).length, 'Kind', 'Kinder')})</label>
         {/each}
       </fieldset>
       <button class="ticket" disabled={laeuft || auswahl.length === 0} onclick={() => teilen('liste')}>Klassenliste weitergeben</button>
@@ -226,7 +227,7 @@
     {@const l = liste}
     <div class="block bestaetigen" role="alertdialog" aria-label="Klassenliste übernehmen">
       <h2>Klassenliste {l.von ? `von ${l.von}` : ''} übernehmen?</h2>
-      <p>{l.liste.klassen.map((k) => `${k.name} (${l.liste.profile.filter((p) => p.klasse === k.id).length} Kinder)`).join(', ')}</p>
+      <p>{l.liste.klassen.map((k) => `${k.name} (${mehrzahl(l.liste.profile.filter((p) => p.klasse === k.id).length, 'Kind', 'Kinder')})`).join(', ')}</p>
       <p class="hinweis">Fortschritt auf diesem iPad bleibt erhalten. Kinder mit gleichem Namen in derselben Klasse werden zusammengeführt. Namen und Bildpasswörter kommen aus der Liste.</p>
       {#if app.bestand.profile.some((p) => p.passwort)}
         <label class="schalter"><input type="checkbox" bind:checked={ueberschreiben} /> Ja, Bildpasswörter auf diesem iPad dürfen ersetzt werden.</label>
@@ -246,7 +247,7 @@
       <ul class="liste">
         {#each schule?.gesammelt ?? [] as g (g.geraetId)}
           <li>
-            <span><strong>{g.geraetName || 'iPad ohne Namen'}</strong> · {g.profile.length} Kinder · erstellt {datum(g.erstellt)}</span>
+            <span><strong>{g.geraetName || 'iPad ohne Namen'}</strong> · {mehrzahl(g.profile.length, 'Kind', 'Kinder')} · erstellt {datum(g.erstellt)}</span>
             <button class="ticket hell klein" onclick={() => entfernen(g.geraetId)}>Entfernen</button>
           </li>
         {/each}

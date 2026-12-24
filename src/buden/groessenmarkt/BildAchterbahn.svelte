@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zahlText } from '../../domain/aufgaben/stellenwert';
   import type { Aufgabe } from '../../domain/aufgaben/typen';
   import { BODEN, BREITE, HOEHE, bogen, profilFuer, punktBei, strecke, stueckPfad, stuetzen } from '../spiele/achterbahnStrecke';
   /**
@@ -13,7 +14,7 @@
   const ziel = $derived(Number(d.ziel ?? summe));
   const gebaut = $derived(Number(d.gebaut ?? 0));
   const cm = $derived(d.anzeige === 'mcm');
-  const laenge = (v: number): string => (cm ? (v >= 100 ? `${v / 100} m` : `${v} cm`) : `${v} m`);
+  const laenge = (v: number): string => (cm ? (v >= 100 ? `${v / 100} m` : `${v} cm`) : `${zahlText(v)} m`);
   const st = $derived(strecke(profilFuer(ziel, gebaut)));
   const zielPunkt = $derived(punktBei(st, st.laengeZiel));
 </script>

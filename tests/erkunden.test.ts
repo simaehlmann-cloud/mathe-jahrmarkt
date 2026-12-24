@@ -88,7 +88,7 @@ describe('Glücksrad', () => {
           expect(['rot', 'blau', 'gelb'][[0, 1, 2].find((f) => zahl(f) === max)!]).toBe(richtig);
         }
         if (a.form === 'moeglich') {
-          const farbe = ['rot', 'blau', 'gelb'].findIndex((n) => a.text.includes(` ${n} `));
+          const farbe = ['rot', 'blau', 'gelb', 'grün'].findIndex((n) => a.text.includes(` ${n} `));
           const art = zahl(farbe) === felder.length ? 'sicher' : zahl(farbe) === 0 ? 'unmöglich' : 'möglich';
           expect(richtig).toBe(art);
         }

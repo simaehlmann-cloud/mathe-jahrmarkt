@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
   import { onDestroy } from 'svelte';
   import { BLITZ_SEKUNDEN, BLITZ_STUFEN, blitzAufgabe, blitzBloecke, type BlitzAufgabe, type BlitzStufe } from '../../domain/blitz';
   import { createRng, randomSeed } from '../../domain/rng';
@@ -138,7 +139,7 @@
           <h2>{ergebnis.rekord ? 'Neuer Rekord!' : 'Zeit um!'}</h2>
           <p class="gross">{richtig} richtig</p>
           <p>{falsch ? `${falsch} daneben · ` : ''}bisheriger Rekord: {ergebnis.alt}</p>
-          {#if ergebnis.bloecke}<p class="belohnung"><Icon name="block" groesse={22} /> +{ergebnis.bloecke} Blöcke</p>{/if}
+          {#if ergebnis.bloecke}<p class="belohnung"><Icon name="block" groesse={22} /> +{mehrzahl(ergebnis.bloecke, 'Block', 'Blöcke')}</p>{/if}
           <div class="knoepfe">
             <button class="ticket hell" onclick={() => (phase = 'wahl')}>Andere Stufe</button>
             <button class="ticket rot" onclick={() => starten(stufe)}>Nochmal</button>

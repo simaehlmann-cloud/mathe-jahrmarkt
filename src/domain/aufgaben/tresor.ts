@@ -3,6 +3,7 @@ import type { Rng } from '../rng';
 import { neueAufgabenId, type Fehler } from './auswahl';
 import type { Gewichtung } from './einmaleins';
 import { fehlerkatalog } from './einmaleins';
+import { zahlText } from './stellenwert';
 import type { Aufgabe, TresorAufgabe } from './typen';
 
 /**
@@ -25,14 +26,15 @@ function hinweiseFuer(ziel: number, dreistellig: boolean, rng: Rng): Hinweis[] {
   h.push(ziel % 2 === 0 ? { text: 'Die Zahl ist gerade.', gilt: (n) => n % 2 === 0 } : { text: 'Die Zahl ist ungerade.', gilt: (n) => n % 2 === 1 });
   if (ziel % 5 === 0) h.push({ text: 'Die Zahl ist durch 5 teilbar.', gilt: (n) => n % 5 === 0 });
   if (ziel % 3 === 0) h.push({ text: 'Die Zahl ist durch 3 teilbar.', gilt: (n) => n % 3 === 0 });
-  for (const t of [3, 4, 6, 7, 9]) if (ziel % t === 0 && rng.next() < 0.5) h.push({ text: `Die Zahl ist in der ${t}er-Reihe.`, gilt: (n) => n % t === 0 });
+  // „In der 6er-Reihe“ nur bis 60, darüber „durch 6 teilbar“ (für die 3 steht das schon da)
+  for (const t of [3, 4, 6, 7, 9]) if (ziel % t === 0 && rng.next() < 0.5 && !(t === 3 && ziel > 30)) h.push({ text: ziel <= 10 * t ? `Die Zahl ist in der ${t}er-Reihe.` : `Die Zahl ist durch ${t} teilbar.`, gilt: (n) => n % t === 0 });
   const qs = quersumme(ziel);
   h.push({ text: `Die Quersumme ist ${qs}.`, gilt: (n) => quersumme(n) === qs });
   // Grenzen
   const max = dreistellig ? 999 : 99;
   const unten = Math.max(dreistellig ? 100 : 10, Math.floor((ziel - rng.int(5, dreistellig ? 150 : 25)) / 10) * 10);
   const oben = Math.min(max + 1, Math.ceil((ziel + rng.int(5, dreistellig ? 150 : 25)) / 10) * 10);
-  h.push({ text: `Die Zahl liegt zwischen ${unten} und ${oben}.`, gilt: (n) => n > unten && n < oben });
+  h.push({ text: `Die Zahl liegt zwischen ${unten} und ${zahlText(oben)}.`, gilt: (n) => n > unten && n < oben });
   // Ziffernbeziehungen
   const e = E(ziel);
   const z = Z(ziel);

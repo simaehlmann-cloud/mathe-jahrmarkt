@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { BUDEN_DEFINITIONEN } from '../../buden';
   import Wahlknoepfe from '../../buden/gemeinsam/Wahlknoepfe.svelte';
   import type { Aufgabe } from '../../domain/aufgaben/typen';
@@ -23,6 +24,10 @@
   let gewaehlt = $state<number | null>(null);
   let ergebnis = $derived(p?.check ?? null);
 
+  /** Nach dem Verlassen wird nichts mehr vorgelesen. */
+  let verlassen = false;
+  onDestroy(() => (verlassen = true));
+
   function starten() {
     const rng = createRng(randomSeed());
     aufgaben = CHECK_PLAN.map((c) => ({ aufgabe: BUDEN_DEFINITIONEN[c.bude]?.erzeuge(c.stufe, rng, () => 1) as Aufgabe, bereich: c.bereich, bude: c.bude })).filter((x) => x.aufgabe);
@@ -46,17 +51,24 @@
     gewaehlt = w;
     antworten = [...antworten, { bereich: x.bereich, richtig: w === x.aufgabe.antwort }];
     app.spieleKlang('tipp');
+    const letzte = nr + 1 >= aufgaben.length;
+    // Das Ergebnis gleich speichern, nicht erst nach der kurzen Pause: Es gehört diesem Kind, auch wenn es sofort geht
+    if (letzte) speichereErgebnis();
     setTimeout(() => {
+      if (verlassen) return;
       gewaehlt = null;
       gesperrt = false;
-      if (nr + 1 < aufgaben.length) {
+      if (letzte) {
+        app.spieleKlang('jubel');
+        phase = 'fertig';
+      } else {
         nr++;
         sprich();
-      } else fertig();
+      }
     }, 450);
   }
 
-  function fertig() {
+  function speichereErgebnis() {
     const q = app.profil;
     if (!q) return;
     const e = werteCheckAus(antworten, q, app.paket, Date.now());
@@ -66,8 +78,6 @@
     const schule = app.schule;
     if (schule) app.aendereProfil((r) => schule.nachCheck(r));
     app.auftraegeSicherstellen();
-    app.spieleKlang('jubel');
-    phase = 'fertig';
   }
 
   const EINSCHAETZUNG_TEXT = { sicher: 'sicher', fastSicher: 'fast sicher', ueben: 'üben' } as const;

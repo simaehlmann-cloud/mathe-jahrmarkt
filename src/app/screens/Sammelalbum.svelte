@@ -145,6 +145,25 @@
     display: flex;
     gap: 8px;
   }
+  /* Flaches Querformat (iPhone quer): Karte in voller Höhe, Knöpfe daneben statt darunter */
+  @media (orientation: landscape) and (max-height: 560px) {
+    .ebene {
+      padding: 8px 16px;
+    }
+    .gross-karte {
+      width: auto;
+      grid-template-columns: auto auto;
+      align-items: center;
+      gap: 20px;
+    }
+    .gross-karte :global(.karte),
+    .gross-karte .rueckseite {
+      width: min(17rem, calc((100vh - 24px) * 5 / 7));
+    }
+    .knoepfe {
+      flex-direction: column;
+    }
+  }
   .rueckseite {
     width: 100%;
     aspect-ratio: 5 / 7;

@@ -157,7 +157,7 @@
     color: #fff;
     font-weight: 900;
     font-size: 1.3rem;
-    background: var(--wiese);
+    background: var(--wiese-dunkel);
   }
   .schublade {
     width: min(100%, 26rem);

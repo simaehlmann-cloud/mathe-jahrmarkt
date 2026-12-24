@@ -189,6 +189,11 @@ export class Rundensteuerung {
     return this.aufgabe;
   }
 
+  /** Alle Hauptaufgaben beantwortet? Dann zählt die Runde, auch wenn das Kind vor der Auswertung geht. */
+  get alleBeantwortet(): boolean {
+    return this.beantwortet >= this.anzahl;
+  }
+
   /** Stand zum Merken beim Abbrechen; undefined, wenn noch nichts oder schon alles beantwortet ist. */
   zwischenstand(): Zwischenstand | undefined {
     if (this.beantwortet < 1 || this.beantwortet >= this.anzahl || this.phase === 'fertig') return undefined;

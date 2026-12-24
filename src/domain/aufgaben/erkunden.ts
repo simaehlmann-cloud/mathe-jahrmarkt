@@ -2,6 +2,7 @@ import type { Stufe } from '../buden';
 import type { Rng } from '../rng';
 import type { Fehler } from './auswahl';
 import { auswahlAufgabe, codeAuswahl } from './baukasten';
+import { zahlText } from './stellenwert';
 import type { AuswahlAufgabe } from './typen';
 
 /**
@@ -24,6 +25,17 @@ export const vorneAnsicht = (h: Bauplan): number => {
 };
 /** Ansicht von oben: jedes Feld mit mindestens einem Würfel. */
 export const obenAnsicht = (h: Bauplan): number => h.flat().filter((z) => z > 0).length;
+
+/**
+ * Lässt das Schrägbild keinen Zweifel, wo hinten etwas steht? Hinter einem hohen Turm könnte sonst ein Würfel
+ * stehen, den man nicht sieht. Ein leeres Feld hinten ist erkennbar, wenn es ganz rechts liegt (die rechte Seite
+ * eines Würfels wäre zu sehen) oder der Turm davor und der rechts daneben nur einen Würfel hoch sind.
+ * Ein Turm hinten muss höher sein als der davor. Alle Gebäude nachgerechnet, siehe tests/pruefung0205.test.ts.
+ */
+export function einsehbar(h: Bauplan): boolean {
+  const [vorne = [], hinten = []] = h;
+  return hinten.every((z, x) => (z > 0 ? z > (vorne[x] ?? 0) : x === hinten.length - 1 || ((vorne[x] ?? 0) === 1 && (vorne[x + 1] ?? 0) === 1)));
+}
 
 function zufallsPlan(rng: Rng, breite: number, tiefe: number, max: number): Bauplan {
   for (;;) {
@@ -59,8 +71,7 @@ export function baueWuerfel(stufe: Stufe, rng: Rng, form?: string): AuswahlAufga
   }
   if (f === 'bau' || f === 'plan') {
     const h = zufallsPlan(rng, rng.int(2, 3), 2, 3);
-    // Im Schrägbild muss jeder hintere Turm oben herausschauen, sonst wäre er nicht zu sehen
-    if (f === 'bau' && h[1]?.some((z, x) => z > 0 && z <= (h[0]?.[x] ?? 0))) return baueWuerfel(stufe, rng, f);
+    if (f === 'bau' && !einsehbar(h)) return baueWuerfel(stufe, rng, f);
     const summe = wuerfelSumme(h);
     const sichtbar = vorneAnsicht(h);
     return auswahlAufgabe(
@@ -256,11 +267,11 @@ export function baueLageplan(stufe: Stufe, rng: Rng, form?: string): AuswahlAufg
         { wert: kaestchen, fehlerArt: 'skala' },
         { wert: antwort * 10, fehlerArt: 'stelle' },
       ],
-      format: (w) => `${w} m`,
+      format: (w) => `${zahlText(w)} m`,
       schritt: massstab,
       kompetenz: 'groessen', dimension: 'anwendung',
       idee: 'Zähle, wie viele Kästchen die beiden auseinander sind. Jedes Kästchen ist so lang wie der Maßstab.',
-      schritte: [`Von ${feld(a.x, a.y)} bis ${feld(b.x, b.y)} sind es ${kaestchen} Kästchen.`, `${kaestchen} · ${massstab} m = ${antwort} m`],
+      schritte: [`Von ${feld(a.x, a.y)} bis ${feld(b.x, b.y)} ${kaestchen === 1 ? 'ist' : 'sind'} es ${kaestchen} Kästchen.`, `${kaestchen} · ${massstab} m = ${antwort} m`],
       daten: { orte, massstab, linie: [a.x, a.y, b.x, b.y] },
     },
     rng,
@@ -302,16 +313,22 @@ export function baueGluecksrad(stufe: Stufe, rng: Rng, form?: string): AuswahlAu
   if (f === 'moeglich') {
     const art = rng.pick(['sicher', 'möglich', 'unmöglich']);
     const felder = rng.pick([4, 6, 8]);
-    const anzahl = art === 'sicher' ? [felder] : [rng.int(1, felder - 1)].flatMap((a) => [a, felder - a]);
-    // gefragte Farbe: sicher → rot (alles rot), möglich → blau, unmöglich → gelb (kommt nicht vor)
-    const farbe = art === 'sicher' ? 0 : art === 'möglich' ? 1 : 2;
+    // Einfarbige Räder gibt es auch bei „unmöglich“, und die Farben sind gemischt: Beides soll die Antwort nicht verraten
+    const einfarbig = art === 'sicher' || (art === 'unmöglich' && rng.next() < 0.4);
+    const farben = rng.shuffle(RAD_FARBEN.map((_, i) => i));
+    const rot = rng.int(1, felder - 1);
+    const teile = einfarbig ? [felder] : [rot, felder - rot];
+    const anzahl = RAD_FARBEN.map(() => 0);
+    teile.forEach((n, i) => (anzahl[farben[i] ?? 0] = n));
+    // gefragte Farbe: sicher → die einzige, möglich → eine von beiden, unmöglich → eine, die nicht vorkommt
+    const farbe = farben[art === 'sicher' ? 0 : art === 'möglich' ? 1 : 2] ?? 0;
     const c = codeAuswahl([art, ...['sicher', 'möglich', 'unmöglich'].filter((x) => x !== art)], 0, rng);
     return auswahlAufgabe(
       {
         bude: 'gluecksrad', form: f, stufe, text: `Dass der Zeiger auf ${RAD_FARBEN[farbe]} stehen bleibt, ist …`, ...c,
         kompetenz: 'daten', dimension: 'wissen',
         idee: 'Sicher: Es kommt immer. Möglich: Es kann kommen. Unmöglich: Die Farbe gibt es auf dem Rad gar nicht.',
-        schritte: [`Auf dem Rad: ${anzahl.map((n, i) => `${n} ${RAD_FARBEN[i]}`).join(', ')}.`, `${RAD_FARBEN[farbe]} ist ${art}.`],
+        schritte: [`Auf dem Rad: ${anzahl.map((n, i) => (n ? `${n} ${RAD_FARBEN[i]}` : '')).filter(Boolean).join(', ')}.`, `${RAD_FARBEN[farbe]} ist ${art}.`],
         daten: { felder: rad(rng, anzahl) },
       },
       rng,
@@ -325,11 +342,9 @@ export function baueGluecksrad(stufe: Stufe, rng: Rng, form?: string): AuswahlAu
       [2, 6],
     ];
     const richtig = rng.int(0, 2);
-    const r = (raeder[richtig] as [number, number])[0];
     const wuerfe = 20;
-    // Ergebnis nahe am Erwartungswert, aber nicht genau
-    const erwartet = (wuerfe * r) / 8;
-    const rot = Math.max(1, Math.min(wuerfe - 1, Math.round(erwartet + rng.int(-2, 2))));
+    // Ergebnis ungefähr wie erwartet, aber klar genug: 12 oder 13-mal Rot könnte auch vom anderen Rad kommen
+    const rot = [rng.int(14, 18), rng.int(9, 11), rng.int(2, 6)][richtig] ?? 10;
     const c = codeAuswahl(['Rad A', 'Rad B', 'Rad C'], richtig, rng);
     return auswahlAufgabe(
       {

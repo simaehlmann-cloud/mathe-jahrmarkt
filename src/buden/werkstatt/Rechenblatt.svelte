@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { zahlentasten } from '../gemeinsam/zahlentasten';
   import { ziffer } from '../../domain/aufgaben/schriftlich';
   import type { Aufgabe, SchriftlichAufgabe } from '../../domain/aufgaben/typen';
   import { warte } from '../gemeinsam/svelteSzene';
@@ -111,17 +113,7 @@
     kontext.onAntwort(n);
   }
 
-  $effect(() => {
-    const taste = (e: KeyboardEvent) => {
-      if (/^\d$/.test(e.key)) tippe(Number(e.key));
-      else if (e.key === 'Backspace') zurueck();
-      else if (e.key === 'Enter') fertig();
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', taste);
-    return () => window.removeEventListener('keydown', taste);
-  });
+  onMount(() => zahlentasten({ ziffer: (z) => tippe(Number(z)), loeschen: zurueck, ok: fertig }));
 
   /** Ziffer einer Zahl an einer Spalte (Spalte = Stelle) oder leer. */
   const zeigeZiffer = (n: number, s: number): string => (s < String(n).length ? String(ziffer(n, s)) : '');
@@ -320,7 +312,7 @@
     font-size: 1.05rem;
   }
   .tasten .ok {
-    background: var(--wiese);
+    background: var(--wiese-dunkel);
     color: #fff;
   }
   .tipp {

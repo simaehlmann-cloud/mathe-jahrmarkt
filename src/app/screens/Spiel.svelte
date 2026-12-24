@@ -27,6 +27,8 @@
   const info = budeInfo(bude);
   const def = budeDefinition(bude);
   const profilStart = app.profil;
+  /** Diese Runde gehört diesem Kind. Nach einem Wechsel wird nichts mehr gebucht. */
+  const meinProfil = app.bestand.aktiv;
   const ersteRunde = !profilStart || Object.values(profilStart.fortschritt[bude] ?? {}).every((s) => !s || s.gespielt === 0);
   const rng = createRng(randomSeed());
   // Fundbüro: die fälligen Aufgaben dieser Bude und Stufe, jeweils als ähnliche Aufgabe mit neuen Zahlen
@@ -68,7 +70,10 @@
   let phase = $state(runde.aktuellePhase);
   let nummer = $state(runde.nummer);
   let punkte = $state(pause?.punkte ?? 0);
+  /** Punkteleiste: füllt sich erst nach der Animation der Bude. */
   let ergebnisse = $state<boolean[]>(pause ? [...pause.ergebnisse] : []);
+  /** Dasselbe sofort nach der Antwort – für Auswertung und Zwischenstand, falls das Kind während der Animation geht. */
+  const wertung: boolean[] = pause ? [...pause.ergebnisse] : [];
   let hinweis = $state<string | null>(null);
   let hilfe = $state<{ aufgabe: Aufgabe; gewaehlt: number } | null>(null);
   let fundEnde = $state<{ richtig: number; erledigt: number; taler: number } | null>(null);
@@ -80,6 +85,8 @@
   /** Sperrt Eingaben während Animation und Auswertung (auch für die Bedienhilfe-Knöpfe). */
   let beschaeftigt = false;
   let zerstoert = false;
+  /** Runde abgeschlossen oder verlassen: Was nach einer Animation noch käme, entfällt. */
+  let vorbei = false;
 
   function stelle(a: Aufgabe) {
     aufgabe = a;
@@ -102,10 +109,14 @@
     const vorher = phase;
     const nr = nummer;
     const erg = runde.antworte(wert, ms, bonus);
-    if (vorher === 'haupt' && !erg.wiederholen) merkeFuersFundbuero(a, nr, erg.richtig, erg.ereignis?.gewertet === true);
+    if (vorher === 'haupt' && !erg.wiederholen) {
+      wertung.push(erg.richtig);
+      merkeFuersFundbuero(a, nr, erg.richtig, erg.ereignis?.gewertet === true);
+    }
     if (erg.richtig) {
       void vibriere('leicht');
       await szene.treffer(wert);
+      if (zerstoert || vorbei) return;
       app.spieleKlang('richtig');
       if (phase !== 'probe' && phase !== 'nochmal') ergebnisse = [...ergebnisse, true];
       punkte = runde.punkte;
@@ -115,6 +126,7 @@
     }
     app.spieleKlang('fehler');
     await szene.daneben(wert);
+    if (zerstoert || vorbei) return;
     if (erg.wiederholen) {
       hinweis = phase === 'probe' ? 'Probier’s noch einmal!' : URSACHE_HINWEIS.zuSchnell;
       setTimeout(() => (hinweis = null), 2200);
@@ -161,18 +173,20 @@
     app.aendereProfil((q) => ({ ...q, verlauf: { ...q.verlauf, [bude]: v } }));
   }
 
-  function beenden() {
+  /** Runde auswerten und gutschreiben. `still`: ohne Klang und Flinka (das nächste Kind ist schon dran). */
+  function beenden(still = false) {
     const p = app.profil;
-    if (!p) return;
+    if (!p || p.id !== meinProfil || ende || fundEnde) return;
+    vorbei = true;
     verbuche();
     if (fundbuero) {
       // Im Fundbüro zählt die Runde nicht für Stufen und Rekorde – es gibt Taler fürs Wiederfinden
-      const richtig = ergebnisse.filter(Boolean).length;
+      const richtig = wertung.filter(Boolean).length;
       const taler = richtig * TALER_PRO_FUNDSACHE;
       app.aendereProfil((q) => ({ ...q, taler: q.taler + taler }));
       void app.speichereSofort();
       fundEnde = { richtig, erledigt: fundErledigt, taler };
-      app.spieleKlang('richtig');
+      if (!still) app.spieleKlang('richtig');
       return;
     }
     const r = runde.ergebnis();
@@ -181,7 +195,10 @@
     const e = rundeVerbuchen(vorher, r);
     // Blöcke für den Bauplatz und Tagesaufträge
     const bloecke = bloeckeFuerRunde(r.richtig, e.ersterErfolg);
-    const a = auftragPruefen(e.profil.auftraege, { bude, stufe, richtig: r.richtig }, tagKennung(new Date()));
+    // Eine Runde über Mitternacht zählt noch für die Aufträge des Tages, an dem sie begann
+    const heute = tagKennung(new Date());
+    const beginn = tagKennung(new Date(r.start));
+    const a = auftragPruefen(e.profil.auftraege, { bude, stufe, richtig: r.richtig }, e.profil.auftraege?.tag === beginn ? beginn : heute);
     const auftragsTaler = (a?.neu.length ?? 0) * AUFTRAG_TALER;
     const auftragsBloecke = (a?.neu.length ?? 0) * AUFTRAG_BLOECKE + (a?.bonus ? BONUS_BLOECKE : 0);
     const mitRunde = { ...e.profil, auftraege: a ? a.stand : e.profil.auftraege };
@@ -212,17 +229,27 @@
       bonus: a?.bonus ?? false,
       neuerRang: rangNachher.stufe > rangVorher.stufe ? rangNachher.name : null,
     };
+    if (still) return;
     app.spieleKlang(e.geschafft ? 'jubel' : 'richtig');
     if (e.geschafft) void vibriere('erfolg');
     if (e.ersterErfolg) app.flinka = stufe === 'bronze' ? BUDE_WIEDER_AN(info.name) : stufe === 'silber' ? BUDE_FARBE(info.name) : BUDE_FEST(info.name);
   }
 
-  /** Abgebrochene Runde: Antworten zählen fürs Lernprofil, die Runde selbst nicht. Der Stand wird zum Weiterspielen gemerkt. */
+  /**
+   * Abgebrochene Runde: Antworten zählen fürs Lernprofil, die Runde selbst nicht. Der Stand wird zum Weiterspielen
+   * gemerkt. Sind schon alle Aufgaben beantwortet, ist die Runde fertig und wird ganz normal gutgeschrieben.
+   */
   function sichereAbbruch() {
+    if (app.bestand.aktiv !== meinProfil) return;
+    if (runde.alleBeantwortet) {
+      beenden(true);
+      return;
+    }
+    vorbei = true;
     verbuche();
     if (fundbuero) return;
     const z = ende ? undefined : runde.zwischenstand();
-    if (z) app.aendereProfil((q) => mitPause(q, { ...z, bude, stufe, am: Date.now(), ergebnisse: ergebnisse.slice(0, z.gestellt) }));
+    if (z) app.aendereProfil((q) => mitPause(q, { ...z, bude, stufe, am: Date.now(), ergebnisse: wertung.slice(0, z.gestellt) }));
   }
   // Spieler wechseln mitten in der Runde: erst für dieses Kind sichern (seit 0.14)
   const meineSicherung = () => {
@@ -231,6 +258,14 @@
   app.vorWechsel = meineSicherung;
 
   function zurueck() {
+    // Nach der letzten Aufgabe zeigt Zurück die Auswertung, statt sie zu überspringen
+    if (runde.alleBeantwortet && !ende && !fundEnde) {
+      hilfe = null;
+      hinweis = null;
+      void app.sprache.stopp();
+      beenden();
+      return;
+    }
     sichereAbbruch();
     app.zeige(fundbuero ? { name: 'fundbuero' } : { name: 'bude', bude });
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { SCHULE } from '../../ausgabe';
   import { STUFEN, STUFEN_NAME, budeInfo, type Stufe } from '../../domain/buden';
   import { budenZustand, istGeschafft, stufenStand } from '../../domain/fortschritt/fortschritt';
@@ -15,14 +16,14 @@
   let info = $derived(budeInfo(bude));
   let p = $derived(app.profil);
 
-  // Vorgewählt: die höchste freie, noch nicht geschaffte Stufe
-  let gewaehlt = $state<Stufe>('bronze');
-  $effect.pre(() => {
-    const q = app.profil;
-    if (!q) return;
-    const naechste = STUFEN.find((s) => !istGeschafft(q, bude, s) && stufeFreigabe(q, bude, s, app.paket).frei);
-    gewaehlt = naechste ?? 'bronze';
-  });
+  // Vorgewählt: die nächste freie, noch nicht geschaffte Stufe. Nur einmal beim Öffnen – sonst spränge die Wahl des
+  // Kindes zurück, sobald sich am Profil etwas ändert (z. B. alle 30 Sekunden die Spielzeit).
+  let gewaehlt = $state<Stufe>(
+    untrack(() => {
+      const q = app.profil;
+      return (q && STUFEN.find((s) => !istGeschafft(q, bude, s) && stufeFreigabe(q, bude, s, app.paket).frei)) || 'bronze';
+    }),
+  );
 
   /**
    * Familien-Bestenliste aller Profile. Schulversion: nur die eigene Klasse und nur, wenn die Lehrkraft sie

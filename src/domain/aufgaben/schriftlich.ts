@@ -143,6 +143,16 @@ export function additionsSchritte(a: number, b: number): Spaltenschritt[] {
   return schritte;
 }
 
+/**
+ * Entbündeln über eine Null hinweg (z. B. 900 − 469) in Worten. `s`: Stelle, die etwas braucht;
+ * `von`: erste Stelle links davon, die nicht 0 ist.
+ */
+function entbuendelnUeberNull(s: number, von: number): string {
+  const teile: string[] = [];
+  for (let i = von; i > s; i--) teile.push(`1 ${STELLE[i]} in 10 ${STELLE[i - 1]}`);
+  return `Erst ${teile[0]} entbündeln, dann ${teile.slice(1).join(', dann ')}.`;
+}
+
 /** Subtraktion Spalte für Spalte im Verfahren der Schule. */
 export function subtraktionsSchritte(a: number, b: number, verfahren: Subtraktionsverfahren): Spaltenschritt[] {
   const schritte: Spaltenschritt[] = [];
@@ -159,10 +169,21 @@ export function subtraktionsSchritte(a: number, b: number, verfahren: Subtraktio
     const d = x - y;
     let text: string;
     if (entbuendeln && borgen) {
-      oben[s + 1] = (oben[s + 1] ?? 0) - 1;
-      text = ergaenzen
-        ? `${STELLE[s]}: ${y} bis ${x - 10} geht nicht. Entbündeln: ${x}. Von ${y} bis ${x} sind ${d}.`
-        : `${STELLE[s]}: ${x - 10} − ${y} geht nicht. Entbündeln: ${x} − ${y} = ${d}.`;
+      // Steht in der nächsten Stelle eine 0, gibt es dort nichts zu entbündeln: erst die Stelle davor aufmachen
+      let von = s + 1;
+      while (von < oben.length - 1 && (oben[von] ?? 0) === 0) von++;
+      oben[von] = (oben[von] ?? 0) - 1;
+      for (let i = von - 1; i > s; i--) oben[i] = 9;
+      if (von > s + 1) {
+        const lage = `geht nicht, und bei den ${STELLE[s + 1]}n steht 0. ${entbuendelnUeberNull(s, von)}`;
+        text = ergaenzen
+          ? `${STELLE[s]}: ${y} bis ${x - 10} ${lage} Von ${y} bis ${x} sind ${d}, und es bleiben 9 ${STELLE[s + 1]}.`
+          : `${STELLE[s]}: ${x - 10} − ${y} ${lage} Jetzt ${x} − ${y} = ${d}, und es bleiben 9 ${STELLE[s + 1]}.`;
+      } else {
+        text = ergaenzen
+          ? `${STELLE[s]}: ${y} bis ${x - 10} geht nicht. Entbündeln: ${x}. Von ${y} bis ${x} sind ${d}.`
+          : `${STELLE[s]}: ${x - 10} − ${y} geht nicht. Entbündeln: ${x} − ${y} = ${d}.`;
+      }
     } else if (borgen) {
       text = ergaenzen
         ? `${STELLE[s]}: von ${y} bis ${x} sind ${d}. Übertrag 1 bei den ${STELLE[s + 1] ?? ''}n.`

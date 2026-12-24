@@ -498,7 +498,7 @@
     min-width: 60px;
   }
   .ticket.richtig {
-    --farbe: var(--wiese);
+    --farbe: var(--wiese-dunkel);
     color: #fff;
   }
   .ticket.daneben {

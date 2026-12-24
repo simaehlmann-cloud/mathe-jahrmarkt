@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gegriffenerZeiger, stundeAusWinkel } from '../../domain/aufgaben/groessen';
   import type { Aufgabe } from '../../domain/aufgaben/typen';
   import { warte } from '../gemeinsam/svelteSzene';
   import type { SzenenKontext } from '../typen';
@@ -49,14 +50,9 @@
   }
   function runter(e: PointerEvent) {
     if (gesperrt) return;
-    const w = winkel(e);
-    const wMin = ((t % 60) * 6) % 360;
-    const wStd = ((t / 60) * 30) % 360;
-    const abstand = (x: number, y: number): number => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
-    // Näher am kurzen Zeiger und nah an der Mitte → Stunde, sonst Minute
     const r = svg?.getBoundingClientRect();
     const naheMitte = r ? Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.27 : false;
-    zieht = abstand(w, wStd) < abstand(w, wMin) && naheMitte ? 'stunde' : 'minute';
+    zieht = gegriffenerZeiger(winkel(e), t, naheMitte);
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     bewege(e);
   }
@@ -72,8 +68,7 @@
       else if (m - alt > 30) h--;
       t = norm(h * 60 + m);
     } else {
-      const h = Math.round(w / 30) % 12;
-      t = norm(h * 60 + (t % 60));
+      t = norm(stundeAusWinkel(w, t % 60) * 60 + (t % 60));
     }
   }
   function los() {

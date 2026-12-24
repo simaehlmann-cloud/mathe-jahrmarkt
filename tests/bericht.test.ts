@@ -47,6 +47,9 @@ describe('Eltern-Bericht', () => {
   });
   it('Dateiname ohne Umlaute', () => {
     expect(berichtDateiname('Lea Müller', JETZT)).toBe('mathe-jahrmarkt-bericht-lea-mueller-2026-11-09.pdf');
+    expect(berichtDateiname('Şeyma Yıldız', JETZT)).toBe('mathe-jahrmarkt-bericht-seyma-yildiz-2026-11-09.pdf');
+    expect(berichtDateiname('Łukasz Đurić', JETZT)).toBe('mathe-jahrmarkt-bericht-lukasz-duric-2026-11-09.pdf');
+    expect(berichtDateiname('Zoe\u0308', JETZT)).toBe('mathe-jahrmarkt-bericht-zoe-2026-11-09.pdf');
     expect(berichtDateiname('???', JETZT)).toBe('mathe-jahrmarkt-bericht-kind-2026-11-09.pdf');
   });
   it('erzeugt ein gültiges PDF', async () => {

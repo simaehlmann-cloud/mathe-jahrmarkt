@@ -785,7 +785,7 @@
 
   <div class="leiste">
     <button class="ticket gelb" onclick={() => (auftraegeOffen = true)} aria-label="Tagesaufträge, {erledigt} von {auftraege.length} erledigt{lehrerOffen ? `, ${lehrerOffen} offen von deiner Lehrkraft` : ''}">
-      <Icon name="auftrag" groesse={22} /> Aufträge {erledigt}/{auftraege.length}{#if lehrerOffen}<span class="lehrer-punkt" aria-hidden="true">{lehrerOffen}</span>{/if}
+      <Icon name="auftrag" groesse={22} /> <span class="wort">Aufträge</span> {erledigt}/{auftraege.length}{#if lehrerOffen}<span class="lehrer-punkt" aria-hidden="true">{lehrerOffen}</span>{/if}
     </button>
     <button class="ticket hell" onclick={() => app.zeige({ name: 'bauplatz' })} aria-label="Bauplatz"><Icon name="block" groesse={22} /><span class="lang"> Bauplatz</span></button>
     <button class="ticket hell" onclick={teleportieren} aria-label="Teleporter zur Bauinsel"><Icon name="insel" groesse={22} /><span class="lang"> Insel</span></button>
@@ -1486,6 +1486,23 @@
   /* Schmale Handys: Bauplatz und Insel nur mit Bild */
   @media (max-width: 32rem) {
     .leiste .lang {
+      display: none;
+    }
+  }
+  /* Bis iPhone-Größe: enger und unabhängig von der Schriftgröße, damit „Aufträge“ ganz zu lesen ist */
+  @media (max-width: 430px) {
+    .leiste {
+      gap: 6px;
+    }
+    .leiste .ticket,
+    .leiste .rund-klein {
+      font-size: clamp(14px, 3.8vw, 1rem);
+      padding-inline: 9px;
+      gap: 5px;
+    }
+  }
+  @media (max-width: 350px) {
+    .leiste .wort {
       display: none;
     }
   }

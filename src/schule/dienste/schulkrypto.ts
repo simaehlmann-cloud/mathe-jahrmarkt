@@ -93,7 +93,8 @@ async function packen(bytes: Uint8Array): Promise<{ daten: Uint8Array; gz: boole
 }
 
 async function entpacken(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') throw new Error('Dieses Gerät kann die Datei nicht entpacken. Bitte das System aktualisieren.');
+  // Vor iPadOS 16.4 kann das System nicht selbst entpacken: dann mit der kleinen Bibliothek fflate
+  if (typeof DecompressionStream === 'undefined') return (await import('fflate')).gunzipSync(bytes);
   const strom = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(strom).arrayBuffer());
 }
@@ -166,8 +167,8 @@ export async function entschluesseln(u: Umschlag, pin: string): Promise<unknown>
   } catch {
     throw new FalschePin();
   }
-  const klar = u.gz ? await entpacken(roh) : roh;
   try {
+    const klar = u.gz ? await entpacken(roh) : roh;
     return JSON.parse(dec.decode(klar));
   } catch {
     throw new Error('Die Datei ist beschädigt.');

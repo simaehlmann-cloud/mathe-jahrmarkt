@@ -5,6 +5,7 @@
  * Grundsatz wie im Lernprofil: Aussagen nur, wenn die Datenlage sie trägt („Wir lernen uns noch kennen“).
  * Die Auswertung ist eine Einschätzung aus dem Spiel, keine Diagnose.
  */
+import { mehrzahl } from '../../domain/mehrzahl';
 import type { FehlerArt } from '../../domain/aufgaben/typen';
 import { BUDEN, GASSEN, STUFEN, STUFEN_NAME, TAGESBUDEN, type Stufe } from '../../domain/buden';
 import { BEREICH_NAME, einschaetzung, type Bereich, type CheckErgebnis } from '../../domain/check';
@@ -267,7 +268,7 @@ const kurzDatum = (t: number): string => (t ? new Date(t).toLocaleDateString('de
 const prozent = (q: number | undefined): string => (q === undefined ? '–' : `${Math.round(q * 100)} %`);
 const veraenderung = (v: number, n: number): string => {
   const d = Math.round((n - v) * 100);
-  return d === 0 ? '±0' : d > 0 ? `+${d} Punkte` : `−${-d} Punkte`;
+  return d === 0 ? '±0' : `${d > 0 ? '+' : '−'}${mehrzahl(Math.abs(d), 'Punkt', 'Punkte')}`;
 };
 
 export function klassenbericht(klassenName: string, u: Klassenuebersicht, jetzt: number, quellen: string): Baustein[] {
@@ -369,7 +370,7 @@ export function schuelerbericht(k: AnalyseKind, jetzt: number): Baustein[] {
   aus.push({
     art: 'liste',
     punkte: [
-      `Übungszeit an den Buden: ${z.minuten7} Minuten in den letzten 7 Tagen, ${z.minutenGesamt} Minuten insgesamt`,
+      `Übungszeit an den Buden: ${mehrzahl(z.minuten7, 'Minute', 'Minuten')} in den letzten 7 Tagen, ${mehrzahl(z.minutenGesamt, 'Minute', 'Minuten')} insgesamt`,
       `Gewertete Aufgaben: ${z.aufgaben}${z.quote !== undefined ? `, davon zuletzt ${prozent(z.quote)} richtig` : ''}`,
       `Geschaffte Stufen: ${z.medaillen.bronze}-mal Bronze, ${z.medaillen.silber}-mal Silber, ${z.medaillen.gold}-mal Gold (von je ${TAGESBUDEN.length})`,
       `Zuletzt gespielt: ${k.zuletzt ? datum(k.zuletzt) : 'noch nicht'}`,

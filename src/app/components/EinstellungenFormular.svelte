@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
   import { tagKennung } from '../../domain/auftraege';
   import { minutenHeute, SPIELZEIT_OPTIONEN } from '../../domain/spielzeit';
   import { SUBTRAKTION_NAMEN, type Schrift, type Subtraktionsverfahren } from '../../services/datenbestand';
@@ -30,7 +31,7 @@
     <p class="hinweis">Flinka schlägt nach der eingestellten Zeit freundlich eine Pause vor – nie mitten in einer Runde. Rechnen, Bauen und Insel zählen zusammen, für jedes Kind getrennt.</p>
     {#if heuteListe && app.bestand.profile.length}
       <ul class="heute">
-        {#each app.bestand.profile as kind (kind.id)}<li>{kind.name}: heute {minutenHeute(kind.spielzeit, heute)} Minuten</li>{/each}
+        {#each app.bestand.profile as kind (kind.id)}<li>{kind.name}: heute {mehrzahl(minutenHeute(kind.spielzeit, heute), 'Minute', 'Minuten')}</li>{/each}
       </ul>
     {/if}
 

@@ -4,6 +4,7 @@
    * Auch über die Tastatur bedienbar.
    */
   import { onMount } from 'svelte';
+  import { zahlentasten } from '../gemeinsam/zahlentasten';
   let {
     wert = $bindable(''),
     gesperrt = false,
@@ -22,18 +23,7 @@
   function ok() {
     if (!gesperrt && wert.length > 0) onok();
   }
-  onMount(() => {
-    const taste = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (/^\d$/.test(e.key)) tippe(e.key);
-      else if (e.key === 'Backspace') loeschen();
-      else if (e.key === 'Enter') ok();
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', taste);
-    return () => window.removeEventListener('keydown', taste);
-  });
+  onMount(() => zahlentasten({ ziffer: tippe, loeschen, ok }));
 </script>
 
 <div class="tasten" role="group" aria-label="Zahlenfeld">
@@ -74,7 +64,7 @@
     background: #f1e4c8;
   }
   .ok {
-    background: var(--wiese);
+    background: var(--wiese-dunkel);
     color: #fff;
     font-size: 1.1rem;
   }

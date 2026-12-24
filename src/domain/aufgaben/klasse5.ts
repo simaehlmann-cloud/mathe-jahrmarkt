@@ -2,6 +2,8 @@ import type { Stufe } from '../buden';
 import type { Rng } from '../rng';
 import type { Fehler } from './auswahl';
 import { auswahlAufgabe, codeAuswahl } from './baukasten';
+import { mehrzahl } from '../mehrzahl';
+import { zahlText } from './stellenwert';
 import type { AuswahlAufgabe } from './typen';
 
 /** Sternenmarkt: Ausblick auf Klasse 5 (schriftliche Division, Brüche, Dezimalzahlen). */
@@ -34,6 +36,12 @@ export function divisionsSchritte(a: number, d: number): DivSchritt[] {
     teil -= produkt;
   });
   return schritte;
+}
+
+/** Ein Schritt in Worten: „45 : 8 = 5 Rest 5, denn 5 · 8 = 40“. */
+export function divisionsSatz(x: DivSchritt, d: number): string {
+  if (x.q === 0) return `${d} passt nicht in ${x.teil}, also 0${x.rest ? `, Rest ${x.rest}` : ''}`;
+  return `${x.teil} : ${d} = ${x.q}${x.rest ? ` Rest ${x.rest}` : ''}, denn ${x.q} · ${d} = ${x.produkt}`;
 }
 
 /** Zeilen für die Darstellung bis vor Schritt `k` (Teilzahl von Schritt k ist sichtbar, alles danach nicht). */
@@ -100,11 +108,11 @@ export function baueDivision(stufe: Stufe, rng: Rng, form?: string): AuswahlAufg
   ).filter((y) => y.wert > 0 && y.wert !== antwort) as Fehler[];
   return auswahlAufgabe(
     {
-      bude: 'geisterbahn', form: f, stufe, text: `${a} : ${d}`, sprechtext: `Rechne ${a} geteilt durch ${d}, Schritt für Schritt.`,
+      bude: 'geisterbahn', form: f, stufe, text: `${zahlText(a)} : ${d}`, sprechtext: `Rechne ${a} geteilt durch ${d}, Schritt für Schritt.`,
       antwort, fehler, frei: true, schritt: mitRest ? 10 : 1,
       kompetenz: 'klasse5', dimension: mitRest ? 'sicherheit' : 'wissen',
       idee: 'Schritt für Schritt: Wie oft passt der Teiler hinein? Malnehmen, abziehen, nächste Ziffer herunterholen.',
-      schritte: [...s.map((x) => `${x.teil} : ${d} = ${x.q}, denn ${x.q} · ${d} = ${x.produkt}, Rest ${x.rest}`), `${a} : ${d} = ${q}${mitRest ? ` Rest ${r}` : ''}`],
+      schritte: [...s.map((x) => divisionsSatz(x, d)), `${zahlText(a)} : ${d} = ${zahlText(q)}${mitRest ? ` Rest ${r}` : ''}`],
       daten: { ...basis, frage: mitRest ? 'rest' : 'ohne', zeilen: divisionsZeilen(s, s.length), sichtbar: s.length, anzeige: mitRest ? 'division' : undefined },
     },
     rng,
@@ -186,7 +194,7 @@ export function baueDezimal(stufe: Stufe, rng: Rng, form?: string): AuswahlAufga
         fehler: [{ wert: antwort + 1, fehlerArt: 'skala' }, { wert: antwort - 1, fehlerArt: 'skala' }, { wert: ganz * 10 + (10 - k), fehlerArt: 'skala' }, { wert: k * 10 + ganz, fehlerArt: 'stelle' }].filter((x) => x.wert !== antwort) as Fehler[],
         kompetenz: 'klasse5', dimension: 'wissen',
         idee: `Zwischen ${ganz} und ${ganz + 1} ist die Skala in 10 gleiche Teile geteilt. Jeder Strich ist ein Zehntel: 0,1.`,
-        schritte: [`Von ${ganz} aus ${k} Striche nach oben.`, `${ganz} + ${k} Zehntel = ${zehntel(antwort)}`],
+        schritte: [`Von ${ganz} aus ${mehrzahl(k, 'Strich', 'Striche')} nach oben.`, `${ganz} + ${k} Zehntel = ${zehntel(antwort)}`],
         daten: { von: ganz, pos: k, zeige: true, anzeige: 'zehntel', raster: 10 },
       },
       rng,
@@ -206,7 +214,7 @@ export function baueDezimal(stufe: Stufe, rng: Rng, form?: string): AuswahlAufga
         bude: 'hauDenLukas', form: f, stufe, text: 'Wer hat am höchsten gehauen?', ...codeAuswahl(kandidaten, richtig, rng),
         kompetenz: 'klasse5', dimension: 'sicherheit',
         idee: 'Vergleiche Stelle für Stelle von links: erst die Ganzen, dann die Zehntel, dann die Hundertstel. Mehr Ziffern heißt nicht größer!',
-        schritte: [`Alle haben ${ganz} Ganze.`, `Zehntel: ${kandidaten.map((t) => t.split(',')[1]?.[0]).join(', ')}.`, `Am meisten Zehntel hat ${kandidaten[richtig]}.`],
+        schritte: [`Alle haben ${mehrzahl(ganz, 'Ganzes', 'Ganze')}.`, `Zehntel: ${kandidaten.map((t) => t.split(',')[1]?.[0]).join(', ')}.`, `Am meisten Zehntel hat ${kandidaten[richtig]}.`],
         daten: { von: ganz, marken: kandidaten.map((t) => Math.round((zahl(t) - ganz) * 100) / 10), namen: kandidaten, zeige: false },
       },
       rng,
@@ -231,7 +239,7 @@ export function baueDezimal(stufe: Stufe, rng: Rng, form?: string): AuswahlAufga
       ].filter((x) => x.wert > 0 && x.wert !== hundertstel) as Fehler[],
       kompetenz: 'klasse5', dimension: 'anwendung',
       idee: 'Wandle den Bruch in Zehntel oder Hundertstel um. Dann findest du ihn auf der Skala von 0 bis 1.',
-      schritte: [n === '10' ? `${b} sind ${z} Zehntel.` : `${b} = ${hundertstel}/100`, `${b} = ${dz}`],
+      schritte: [n === '10' ? `${b} ${z === '1' ? 'ist' : 'sind'} ${z} Zehntel.` : `${b} = ${hundertstel}/100`, `${b} = ${dz}`],
       daten: { von: 0, pos: hundertstel / 10, zeige: false, anzeige: 'hundertstel', raster: 20 },
     },
     rng,

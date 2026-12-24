@@ -289,9 +289,9 @@ export function baueFormen(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgab
   const artikel = ['Kugel', 'Pyramide'].includes(name) ? 'e' : '';
   // Abwechslung im Bild: Ebene Formen gedreht, verschieden groß und in verschiedenen Farben
   const bild = { name, dreh: f === 'flaeche' && name !== 'Kreis' ? rng.pick([0, 0, 15, 30, 45, 90, -20]) : 0, farbe: rng.int(0, 3), groesse: rng.pick([0.8, 0.9, 1]) };
-  // Jede dritte Aufgabe fragt nach den Ecken statt nach dem Namen
-  if (rng.int(0, 2) === 0) {
-    const ECKEN: Record<string, number> = { Dreieck: 3, Quadrat: 4, Rechteck: 4, Kreis: 0, Fünfeck: 5, Sechseck: 6, Würfel: 8, Quader: 8, Kugel: 0, Zylinder: 0, Kegel: 0, Pyramide: 5 };
+  // Jede dritte Aufgabe fragt nach den Ecken statt nach dem Namen. Beim Kegel nicht: Manche Schulbücher nennen seine Spitze eine Ecke
+  if (rng.int(0, 2) === 0 && name !== 'Kegel') {
+    const ECKEN: Record<string, number> = { Dreieck: 3, Quadrat: 4, Rechteck: 4, Kreis: 0, Fünfeck: 5, Sechseck: 6, Würfel: 8, Quader: 8, Kugel: 0, Zylinder: 0, Pyramide: 5 };
     const e = ECKEN[name] ?? 0;
     const kandidaten = rng.shuffle([0, 3, 4, 5, 6, 8].filter((x) => x !== e));
     // Werte um 10 verschoben, weil 0 als Antwortwert nicht erlaubt ist („keine Ecke“ = 10)
@@ -309,7 +309,10 @@ export function baueFormen(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgab
       rng,
     );
   }
-  const andere = rng.shuffle(liste.filter((x) => x !== name)).slice(0, 3);
+  // Ein Quadrat ist auch ein Rechteck, ein Würfel auch ein Quader: Beide stehen nie zusammen zur Wahl
+  const verwandt: Record<string, string> = { Quadrat: 'Rechteck', Rechteck: 'Quadrat', Würfel: 'Quader', Quader: 'Würfel' };
+  const andere: string[] = [];
+  for (const x of rng.shuffle([...liste])) if (andere.length < 3 && x !== name && ![name, ...andere].includes(verwandt[x] ?? '')) andere.push(x);
   const c = codeAuswahl([name, ...andere], 0, rng);
   return auswahlAufgabe(
     {
@@ -332,6 +335,25 @@ const ZEICHEN_PAARE = [
   ['★', '◆'],
 ];
 const DREHUNG = ['▲', '▶', '▼', '◀'];
+/** Schräge Dreiecke: Sie sehen verschoben, gespiegelt und gedreht immer verschieden aus (▲ bleibt im Spiegel gleich). */
+const SCHRAEG = ['◢', '◣', '◤', '◥'];
+
+/**
+ * An welchen Stellen kann der Fehler in einem Muster stecken? Eine Stelle passt, wenn sich nach dem Tausch dort ein
+ * Baustein aus höchstens drei Bildern durch die ganze Reihe wiederholt.
+ */
+export function fehlerStellen(folge: readonly string[]): number[] {
+  const zeichen = [...new Set(folge)];
+  return folge
+    .map((_, i) => i)
+    .filter((i) =>
+      zeichen.some((z) => {
+        if (z === folge[i]) return false;
+        const neu = folge.map((x, j) => (j === i ? z : x));
+        return [1, 2, 3].some((n) => neu.every((x, j) => j < n || x === neu[j - n]));
+      }),
+    );
+}
 
 export function baueBand(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgabe {
   const f0 = form ?? (stufe === 'bronze' ? 'fortsetzen' : stufe === 'silber' ? 'fehler' : 'abbildung');
@@ -339,14 +361,14 @@ export function baueBand(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgabe 
   const f = f0 === 'drehfolge' ? 'abbildung' : f0;
   if (f === 'abbildung') {
     // Drehfolgen (je eine Vierteldrehung im Uhrzeigersinn) und Spiegelpaare
-    const DREH_REIHEN = [DREHUNG, ['◢', '◣', '◤', '◥']];
-    const SPIEGEL = [['▶', '◀'], ['▲', '▼'], ['◢', '◣'], ['◤', '◥'], ['◢', '◥']];
+    const DREH_REIHEN = [DREHUNG, SCHRAEG];
+    const SPIEGEL = [['◢', '◣'], ['◣', '◢'], ['◤', '◥'], ['◥', '◤'], ['◢', '◥'], ['◥', '◢'], ['◣', '◤'], ['◤', '◣']];
     const reihe = rng.pick(DREH_REIHEN);
     const start = rng.int(0, 3);
     const gedreht = Array.from({ length: 5 }, (_, i) => reihe[(start + i) % 4] ?? '');
     const art = rng.pick(['verschoben', 'gespiegelt', 'gedreht']);
     const sp = rng.pick(SPIEGEL);
-    const z = rng.pick([...DREHUNG, '◢', '◣', '◤', '◥']);
+    const z = rng.pick(SCHRAEG);
     const folge = art === 'verschoben' ? Array.from({ length: 5 }, () => z) : art === 'gespiegelt' ? Array.from({ length: 5 }, (_, i) => sp[i % 2] ?? '') : gedreht;
     // Jede zweite Aufgabe: das nächste Bild einer Drehfolge finden
     if (rng.int(0, 1) === 0) {
@@ -388,10 +410,13 @@ export function baueBand(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgabe 
     const stelle = rng.int(2, 7);
     const falsch = [...folge];
     falsch[stelle] = falsch[stelle] === paar[0] ? (paar[1] ?? '') : (paar[0] ?? '');
+    // Nur Muster, bei denen genau eine Stelle stören kann (●●■●●●●●: Nr. 3 oder Nr. 6?)
+    if (fehlerStellen(falsch).length !== 1) return baueBand(stufe, rng, f);
     return auswahlAufgabe(
       {
         bude: 'zeltdekorateur', form: f, stufe, text: 'Welches Bild ist falsch?', antwort: stelle + 1,
-        fehler: [stelle, stelle + 2, stelle - 1].filter((s) => s >= 0 && s < 8).map((s) => ({ wert: s + 1, fehlerArt: 'sonstige' as const })),
+        // Nachbarbilder als falsche Antworten, aber nur Nummern, die es gibt (1 bis 8)
+        fehler: [1, -1, 2, -2, 3, -3].map((n) => stelle + n).filter((s) => s >= 0 && s < 8).slice(0, 3).map((s) => ({ wert: s + 1, fehlerArt: 'sonstige' as const })),
         format: (w) => `Nr. ${w}`,
         kompetenz: 'muster', dimension: 'anwendung',
         idee: 'Finde den Baustein, der sich immer wiederholt. Dann prüfe Bild für Bild.',

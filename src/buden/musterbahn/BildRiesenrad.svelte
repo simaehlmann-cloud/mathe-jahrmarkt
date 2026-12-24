@@ -28,7 +28,7 @@
     </tbody>
   </table>
 {:else}
-  <svg viewBox="-125 -125 250 {verteilen ? 310 : 270}" role="img" aria-label={verdeckt ? 'Riesenrad mit leeren Gondeln' : verteilen ? `${anzahl} Gondeln für ${kinder} Kinder${uebrig ? `, ${uebrig} Kinder passen nicht mehr hinein` : ''}` : `Riesenrad mit ${gondeln} Gondeln, je ${pro} Plätze`}>
+  <svg viewBox="-125 -125 250 {verteilen ? 310 : 270}" role="img" aria-label={verdeckt ? 'Riesenrad mit leeren Gondeln' : verteilen ? `${anzahl} Gondeln für ${kinder} Kinder${uebrig ? `, ${uebrig} ${uebrig === 1 ? 'Kind passt' : 'Kinder passen'} nicht mehr hinein` : ''}` : `Riesenrad mit ${gondeln} Gondeln, je ${pro} Plätze`}>
     <path d="M-60 140 L0 0 L60 140" fill="none" stroke="#232a5c" stroke-width="7" />
     <circle r={R} fill="none" stroke="#232a5c" stroke-width="5" />
     {#each Array(anzahl) as _, i (i)}

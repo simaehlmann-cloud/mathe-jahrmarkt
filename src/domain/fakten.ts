@@ -44,7 +44,7 @@ export const ALLGEMEINE_FAKTEN: Readonly<Record<string, string>> = {
   'gold-drei': 'Gold ist so weich, dass man es zu hauchdünner Folie schlagen kann – dünner als ein Haar.',
   durchhalten: 'Fehler gehören zum Lernen. Wer eine Aufgabe nach einem Fehler noch einmal versucht, merkt sie sich besser.',
   woche: 'Eine Woche hat 7 Tage, also 168 Stunden.',
-  'woche-vier': 'Vier Wochen sind 28 Tage. Nur der Februar ist manchmal genau so lang.',
+  'woche-vier': 'Vier Wochen sind 28 Tage. Nur der Februar ist meistens genau so lang.',
   blitz: 'Eine Minute hat 60 Sekunden. 20 Aufgaben in einer Minute heißt: eine Aufgabe in 3 Sekunden.',
   'blitz-30': '30 Aufgaben in 60 Sekunden – das sind zwei Sekunden pro Aufgabe!',
   raetsel: 'Zahlenrätsel gibt es schon sehr lange. Viele alte Rätsel kann man mit Probieren lösen.',

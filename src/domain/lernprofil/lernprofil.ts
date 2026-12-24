@@ -1,6 +1,7 @@
 import type { FehlerArt } from '../aufgaben/typen';
 import type { Dimension, KompetenzId } from '../kompetenzen/modell';
 import type { Ursache } from './fehlerursache';
+import { mehrzahl } from '../mehrzahl';
 
 /** Ein gewerteter oder ungewerteter Antwortversuch. Das Lernprofil ist ein Protokoll solcher Ereignisse. */
 export interface Ereignis {
@@ -112,7 +113,7 @@ export function elternSaetze(ereignisse: readonly Ereignis[], kompetenz: Kompete
     const fehlen = Math.max(0, MIN_AUFGABEN - e.anzahl);
     return [
       fehlen > 0
-        ? `Für eine Einschätzung fehlen noch etwa ${fehlen} Aufgaben.`
+        ? `Für eine Einschätzung ${fehlen === 1 ? 'fehlt' : 'fehlen'} noch etwa ${mehrzahl(fehlen, 'Aufgabe', 'Aufgaben')}.`
         : 'Für eine Einschätzung braucht es noch Übung an einem weiteren Tag.',
     ];
   }
@@ -121,7 +122,8 @@ export function elternSaetze(ereignisse: readonly Ereignis[], kompetenz: Kompete
     const wissen = e.dimensionen.wissen;
     const reihen = unsichereReihen(ereignisse.filter((x) => x.kompetenz === 'kopfrechnen'));
     if (e.status === 'sicher') saetze.push(`${name} beherrscht das Einmaleins sicher.`);
-    else saetze.push('Das Einmaleins ist grundsätzlich verstanden.');
+    else if (e.status === 'aufGutemWeg') saetze.push('Das Einmaleins ist grundsätzlich verstanden.');
+    else saetze.push('Das Einmaleins braucht noch Übung.');
     if (reihen.length > 0) saetze.push(`Bei Aufgaben mit ${aufzaehlung(reihen)} besteht noch Unsicherheit.`);
     if (wissen && wissen !== 'sicher') saetze.push('Besonders bei Geteilt- und Platzhalteraufgaben lohnt sich weiteres Üben.');
     return saetze;

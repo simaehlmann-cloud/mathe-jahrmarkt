@@ -35,6 +35,48 @@ describe('Store-Kauf', () => {
     expect(await storeKauf(plugin({ purchaseProduct: async () => { throw new Error('Product not found'); } }), false).kaufen()).toBe('nichtGefunden');
     expect(await storeKauf(plugin({ purchaseProduct: async () => { throw new Error('Cannot find product for id x'); } }), false).kaufen()).toBe('nichtGefunden');
   });
+  it('Android: bestätigt eine nachträglich angekommene Zahlung bei Google, sonst nichts', async () => {
+    const bestaetige = vi.fn(async () => undefined);
+    const mit = (x: Partial<StoreTransaktion>, android = true) => storeKauf(plugin({ acknowledgePurchase: bestaetige }, [{ productIdentifier: PRODUKT_ID, purchaseState: '1', purchaseToken: 'tok', ...x }]), android).pruefen();
+    expect(await mit({ isAcknowledged: false })).toBe(true);
+    expect(bestaetige).toHaveBeenCalledExactlyOnceWith({ purchaseToken: 'tok' });
+    bestaetige.mockClear();
+    expect(await mit({ isAcknowledged: true })).toBe(true); // schon bestätigt
+    expect(await mit({ isAcknowledged: false, purchaseState: '2' })).toBe(false); // noch nicht bezahlt
+    expect(await mit({ isAcknowledged: false }, false)).toBe(true); // iPhone: macht der App Store
+    expect(bestaetige).not.toHaveBeenCalled();
+    // Kein Netz beim Bestätigen: Das Paket bleibt frei, der nächste Start versucht es wieder
+    bestaetige.mockRejectedValueOnce(new Error('offline'));
+    expect(await mit({ isAcknowledged: false })).toBe(true);
+  });
+  it('Kaufanfrage auf dem iPhone („Ask to Buy“) ist kein Fehler', async () => {
+    const k = storeKauf(plugin({ purchaseProduct: async () => { throw new Error('Transaction pending'); } }), false);
+    expect(await k.kaufen()).toBe('ausstehend');
+    expect(k.letzterFehler).toBeUndefined();
+  });
+  it('schaltet frei, sobald der Store den Kauf nachreicht – nicht bei anderen Käufen oder Erstattung', async () => {
+    let melde: (t: StoreTransaktion) => void = () => undefined;
+    const kaeufe: StoreTransaktion[] = [];
+    const wieder = vi.fn(async () => undefined);
+    const p = plugin({ restorePurchases: wieder, addListener: async (_n, f) => void (melde = f) }, kaeufe);
+    const frei = vi.fn();
+    await storeKauf(p, false).beobachten(frei);
+    const warte = () => new Promise((r) => setTimeout(r, 5));
+    melde({ productIdentifier: PRODUKT_ID }); // Erstattung: Nachricht kommt, aber nichts mehr gekauft
+    await warte();
+    kaeufe.push({ productIdentifier: PRODUKT_ID });
+    melde({ productIdentifier: 'anderes' });
+    await warte();
+    expect(frei).not.toHaveBeenCalled();
+    melde({ productIdentifier: PRODUKT_ID });
+    await warte();
+    expect(frei).toHaveBeenCalledTimes(1);
+    expect(wieder).not.toHaveBeenCalled(); // nie das Apple-ID-Fenster öffnen
+  });
+  it('beobachten ohne Plugin-Ereignisse oder mit Fehler stört nicht', async () => {
+    await storeKauf(plugin(), false).beobachten(() => undefined);
+    await storeKauf(plugin({ addListener: async () => { throw new Error('x'); } }), false).beobachten(() => undefined);
+  });
   it('„schon gekauft“ wird über die Wiederherstellung freigeschaltet', async () => {
     const p = plugin({ purchaseProduct: async () => { throw new Error('Item already owned'); } }, [{ productIdentifier: PRODUKT_ID, purchaseState: '1' }]);
     expect(await storeKauf(p, true).kaufen()).toBe('gekauft');

@@ -29,7 +29,12 @@
   let geschafft = $state(0);
   let ende = $state(false);
   let start = performance.now();
-  const ereignisse: Ereignis[] = [];
+
+  /** Taler gleich gutschreiben: Wer mittendrin geht, behält, was er sich erarbeitet hat. */
+  function verdiene(n: number) {
+    taler += n;
+    app.aendereProfil((q) => ({ ...q, taler: q.taler + n }));
+  }
 
   function neu() {
     gefunden = [];
@@ -78,12 +83,12 @@
     gefunden = [...gefunden, { schluessel: p.schluessel, anzeige: p.anzeige }];
     if (vorher + 1 === a.gesucht) {
       geschafft++;
-      taler += FORSCHER_TALER;
+      verdiene(FORSCHER_TALER);
       buche(true);
       app.spieleKlang('jubel');
       hinweis = { text: alle(a) ? 'Geschafft! Findest du noch mehr? Jede weitere bringt einen Extra-Taler.' : 'Geschafft! Du kannst noch weitersuchen.', gut: true };
     } else {
-      if (vorher >= a.gesucht && !aufgeloest) taler += EXTRA_TALER;
+      if (vorher >= a.gesucht && !aufgeloest) verdiene(EXTRA_TALER);
       app.spieleKlang('richtig');
       hinweis = { text: vorher + 1 > a.gesucht ? 'Noch eine – stark!' : 'Richtig! Und noch eine?', gut: true };
     }
@@ -93,7 +98,8 @@
   }
   const alle = (x: LoesungsAufgabe): boolean => (alleLoesungen(x)?.length ?? Infinity) > gefunden.length;
   function buche(richtig: boolean) {
-    ereignisse.push({ t: Date.now(), bude: 'knobelzelt', kompetenz: a.art === 'geschichten' ? 'operationsverstaendnis' : a.regel === 'mauer' ? 'muster' : 'kopfrechnen', dimension: 'anwendung', richtig, ms: Math.round(performance.now() - start), gewertet: true });
+    const ereignis: Ereignis = { t: Date.now(), bude: 'knobelzelt', kompetenz: a.art === 'geschichten' ? 'operationsverstaendnis' : a.regel === 'mauer' ? 'muster' : 'kopfrechnen', dimension: 'anwendung', richtig, ms: Math.round(performance.now() - start), gewertet: true };
+    app.ereignisseAnhaengen([ereignis]);
   }
   function aufloesen() {
     aufgeloest = true;
@@ -108,8 +114,8 @@
     if (richtig) {
       if (versuche === 1) {
         geschafft++;
-        taler += FORSCHER_TALER;
-      } else taler += 1;
+        verdiene(FORSCHER_TALER);
+      } else verdiene(1);
       buche(versuche === 1);
       app.spieleKlang('jubel');
     } else {
@@ -123,9 +129,6 @@
       neu();
       return;
     }
-    app.ereignisseAnhaengen(ereignisse);
-    const t = taler;
-    app.aendereProfil((q) => ({ ...q, taler: q.taler + t }));
     app.wochenzielPruefen();
     ende = true;
   }

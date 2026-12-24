@@ -1,9 +1,11 @@
 <script lang="ts">
   /** Anzeige der getippten Zahl mit Einheit, z. B. „36 Kinder“ oder „? €“. */
+  import { zahlText } from '../../domain/aufgaben/stellenwert';
   let { wert, einheit = '', zustand = '' }: { wert: string; einheit?: string; zustand?: '' | 'richtig' | 'falsch' } = $props();
+  const anzeige = $derived(/^\d+$/.test(wert) ? zahlText(Number(wert)) : wert || '?');
 </script>
 
-<div class="eingabe {zustand}" aria-live="polite"><b>{wert || '?'}</b>{#if einheit}<span>{einheit}</span>{/if}</div>
+<div class="eingabe {zustand}" aria-live="polite"><b>{anzeige}</b>{#if einheit}<span>{einheit}</span>{/if}</div>
 
 <style>
   .eingabe {

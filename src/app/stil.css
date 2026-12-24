@@ -5,7 +5,7 @@
 :root {
   --himmel: #8fd3f7;
   --himmel-hell: #d6f0fd;
-  --markise: #e23a4e;
+  --markise: #d92f45;
   --markise-dunkel: #b52437;
   --senf: #ffc62b;
   --senf-dunkel: #e0a400;
@@ -136,7 +136,8 @@ button {
   color: #fff;
 }
 .ticket.gruen {
-  --farbe: var(--wiese);
+  /* Dunkles Grün: weiße Schrift braucht mindestens 4,5 : 1 */
+  --farbe: var(--wiese-dunkel);
   color: #fff;
 }
 .ticket.hell {

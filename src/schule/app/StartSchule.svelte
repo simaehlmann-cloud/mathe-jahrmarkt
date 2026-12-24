@@ -353,10 +353,11 @@
   .name {
     font-weight: 900;
     font-size: 1.05rem;
+    line-height: 1.15;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* Name immer ganz zeigen (zwei Zeilen), damit sich „Maximilian A.“ und „Maximilian A. 2“ unterscheiden */
+    text-align: center;
+    overflow-wrap: anywhere;
   }
   .stempel {
     position: absolute;

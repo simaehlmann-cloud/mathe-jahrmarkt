@@ -25,6 +25,11 @@ export interface KaufService {
   pruefen(): Promise<boolean>;
   /** Fragt den Store nach früheren Käufen (nur auf Knopfdruck im Elternbereich). True, wenn das Paket gekauft ist. */
   wiederherstellen(): Promise<boolean>;
+  /**
+   * Meldet sich, wenn der Store von sich aus einen Kauf nachreicht: Freigabe einer Kaufanfrage durch die Eltern
+   * („Ask to Buy“) oder Kauf auf einem anderen Gerät, während die App läuft. Nur iOS schickt solche Nachrichten.
+   */
+  beobachten(gekauft: () => void): Promise<void>;
   /** Meldung des Stores beim letzten fehlgeschlagenen Kauf (für den Elternbereich, hilft bei der Fehlersuche). */
   letzterFehler?: string;
 }
@@ -37,6 +42,7 @@ export function testKauf(): KaufService {
     kaufen: async () => 'gekauft',
     pruefen: async () => false,
     wiederherstellen: async () => false,
+    beobachten: async () => undefined,
   };
 }
 
@@ -47,6 +53,7 @@ export function keinKauf(): KaufService {
     kaufen: async () => 'nichtVerfuegbar',
     pruefen: async () => false,
     wiederherstellen: async () => false,
+    beobachten: async () => undefined,
   };
 }
 
@@ -55,6 +62,9 @@ export interface StoreTransaktion {
   productIdentifier: string;
   /** Android: "1" = gekauft, "2" = ausstehend (z. B. Barzahlung im Laden). */
   purchaseState?: string;
+  /** Android: Kennung des Kaufs und ob er bei Google bestätigt ist. */
+  purchaseToken?: string;
+  isAcknowledged?: boolean;
 }
 export interface StorePlugin {
   isBillingSupported(): Promise<{ isBillingSupported: boolean }>;
@@ -62,6 +72,8 @@ export interface StorePlugin {
   purchaseProduct(o: { productIdentifier: string }): Promise<StoreTransaktion>;
   restorePurchases(): Promise<void>;
   getPurchases(o?: { onlyCurrentEntitlements?: boolean }): Promise<{ purchases: StoreTransaktion[] }>;
+  acknowledgePurchase?(o: { purchaseToken: string }): Promise<void>;
+  addListener?(name: 'transactionUpdated', f: (t: StoreTransaktion) => void): Promise<unknown>;
 }
 
 const istPaket = (t: StoreTransaktion, android: boolean): boolean =>
@@ -95,6 +107,8 @@ export function storeKauf(plugin: StorePlugin, android: boolean): KaufService {
       } catch (e) {
         const text = e instanceof Error ? e.message : String(e);
         if (/cancel/i.test(text)) return 'abgebrochen';
+        // iOS: Kaufanfrage an die Eltern oder Bestätigung bei der Bank steht noch aus (kein Fehler)
+        if (/pending/i.test(text)) return 'ausstehend';
         dienst.letzterFehler = text.slice(0, 200);
         // Produkt im Store (noch) nicht angelegt oder nicht freigegeben
         if (/not.?found|cannot find product|no product|invalid product|unavailable|nicht gefunden/i.test(text)) return 'nichtGefunden';
@@ -107,7 +121,13 @@ export function storeKauf(plugin: StorePlugin, android: boolean): KaufService {
       if (!(await bereit())) return false;
       try {
         const { purchases } = await plugin.getPurchases({ onlyCurrentEntitlements: true });
-        return purchases.some((t) => istPaket(t, android));
+        const pakete = purchases.filter((t) => istPaket(t, android));
+        // Android: Kommt eine Zahlung erst später an (z. B. bar im Laden), muss die App den Kauf selbst bestätigen –
+        // sonst erstattet Google ihn nach drei Tagen
+        if (android)
+          for (const t of pakete)
+            if (t.isAcknowledged === false && t.purchaseToken) await plugin.acknowledgePurchase?.({ purchaseToken: t.purchaseToken }).catch(() => undefined);
+        return pakete.length > 0;
       } catch {
         return false;
       }
@@ -120,6 +140,20 @@ export function storeKauf(plugin: StorePlugin, android: boolean): KaufService {
         return purchases.some((t) => istPaket(t, android));
       } catch {
         return false;
+      }
+    },
+    async beobachten(gekauft) {
+      if (android || !plugin.addListener) return;
+      try {
+        await plugin.addListener('transactionUpdated', (t) => {
+          if (t.productIdentifier !== PRODUKT_ID) return;
+          // Die Nachricht kommt auch bei einer Erstattung: Es zählt nur, was der Store jetzt als gekauft führt
+          void dienst.pruefen().then((ja) => {
+            if (ja) gekauft();
+          });
+        });
+      } catch {
+        /* ohne Nachrichten: Der nächste Start prüft wieder */
       }
     },
   };

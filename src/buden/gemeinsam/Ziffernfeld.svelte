@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { zahlText } from '../../domain/aufgaben/stellenwert';
+  import { zahlentasten } from './zahlentasten';
 
   /**
    * Ziffernfeld für freie Eingabe (Kopfrechnen). Große Tasten, auch mit der Tastatur bedienbar.
@@ -44,24 +46,13 @@
     onok(Number(eingabe));
   }
 
-  onMount(() => {
-    const taste = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (/^\d$/.test(e.key)) tippe(e.key);
-      else if (e.key === 'Backspace') loeschen();
-      else if (e.key === 'Enter') ok();
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', taste);
-    return () => window.removeEventListener('keydown', taste);
-  });
+  onMount(() => zahlentasten({ ziffer: tippe, loeschen, ok }));
 
   const TASTEN = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
 </script>
 
 <div class="feld" class:gesperrt>
-  <output class="anzeige {zustand}" aria-live="polite" aria-label="Deine Eingabe">{eingabe || ' '}</output>
+  <output class="anzeige {zustand}" aria-live="polite" aria-label="Deine Eingabe">{(eingabe && zahlText(Number(eingabe))) || ' '}</output>
   <div class="tasten">
     {#each TASTEN as z (z)}
       <button type="button" onclick={() => tippe(z)}>{z}</button>
@@ -135,7 +126,7 @@
     background: #f1e6cf;
   }
   .tasten .ok {
-    background: var(--wiese);
+    background: var(--wiese-dunkel);
     color: #fff;
   }
   .tasten .ok:disabled {

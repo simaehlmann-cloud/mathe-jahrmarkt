@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zahlText } from '../../domain/aufgaben/stellenwert';
   import type { Aufgabe } from '../../domain/aufgaben/typen';
   import { warte } from '../gemeinsam/svelteSzene';
   import type { SzenenKontext } from '../typen';
@@ -25,7 +26,7 @@
   // Schon gebaute Stücke einzeln zeigen (ohne das gesuchte letzte Stück)
   const fertigeTeile = $derived(rechteck ? [] : teile.slice(0, -1));
   const summe = $derived(gelegt.reduce((s, x) => s + x, 0));
-  const laenge = (v: number): string => (cm ? (v >= 100 ? `${v / 100} m` : `${v} cm`) : `${v} m`);
+  const laenge = (v: number): string => (cm ? (v >= 100 ? `${v / 100} m` : `${v} cm`) : `${zahlText(v)} m`);
   // Anteil der Strecke für die Zeichnung (über das Ziel hinaus bis 130 %)
   const anteil = (v: number): number => Math.min(1.3, v / Math.max(1, ziel));
   // Gezeichnete Strecke (Form fest je Aufgabe) und Bogenlänge der fertigen bzw. neuen Stücke

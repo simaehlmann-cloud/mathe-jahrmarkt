@@ -1,3 +1,4 @@
+import { mehrzahl } from '../domain/mehrzahl';
 import type { Stufe } from '../domain/buden';
 import { verdichten, type Ereignis } from '../domain/lernprofil/lernprofil';
 import { wechselNachPause } from '../domain/wechsel';
@@ -141,10 +142,13 @@ class AppZustand {
       this.plan = new Speicherplan(speicher, 400, beiFehler);
       this.kauf = await erstelleKauf();
       // Still im Hintergrund (ohne Anmeldefenster): ein inzwischen bezahlter, ausstehender Kauf oder ein Kauf mit derselben Apple-ID/Google-Konto.
-      if (this.kauf.art === 'store' && !this.bestand.paket.gekauft) {
+      // Auch nach dem Freischalten: Eine Bestätigung an Google, die ohne Netz nicht ankam, wird so nachgeholt.
+      if (this.kauf.art === 'store') {
         void this.kauf.pruefen().then((ja) => {
-          if (ja) this.aendere((b) => ({ ...b, paket: { gekauft: true, seit: b.paket.seit ?? Date.now() } }));
+          if (ja && !this.bestand.paket.gekauft) this.aendere((b) => ({ ...b, paket: { gekauft: true, seit: b.paket.seit ?? Date.now() } }));
         });
+        // Kaufanfrage („Ask to Buy“): Geben die Eltern später frei, schaltet die App ohne Neustart frei
+        if (!this.bestand.paket.gekauft) void this.kauf.beobachten(() => this.paketFreischalten());
       }
       this.bildschirm = this.profil ? { name: 'jahrmarkt' } : { name: 'start' };
     }
@@ -166,13 +170,37 @@ class AppZustand {
           this.wechsel = 'pause';
         }
         this.verstecktSeit = 0;
+        this.tagesTakt();
+        if (this.kaufAusstehend) {
+          void this.kauf.pruefen().then((ja) => {
+            if (ja) this.paketFreischalten();
+          });
+        }
       }
     });
     this.letzterTakt = Date.now();
     setInterval(() => {
       this.spielzeitTakt();
       this.inselTakt();
+      this.tagesTakt();
     }, SPIELZEIT_TAKT_MS);
+  }
+
+  /** Wartet ein Kauf noch auf Freigabe oder Zahlung? Dann fragt die App beim Zurückkommen still nach. */
+  kaufAusstehend = false;
+
+  /** Der Store hat einen ausstehenden Kauf nachgereicht. */
+  paketFreischalten(): void {
+    this.kaufAusstehend = false;
+    if (this.bestand.paket.gekauft) return;
+    this.aendere((b) => ({ ...b, paket: { gekauft: true, seit: Date.now() } }));
+    this.melde('Das Zusatzpaket ist jetzt freigeschaltet.');
+  }
+
+  /** Neuer Tag bei offener App (z. B. über Nacht): Tagesaufträge erneuern, aber nie mitten in einer Runde. */
+  tagesTakt(): void {
+    const b = this.bildschirm.name;
+    if (this.profil && !OHNE_SPIELZEIT.has(b) && !RUNDE_LAEUFT.has(b)) this.auftraegeSicherstellen();
   }
 
   /** Zurück-Taste von Android. Die App schließt nie ungefragt. */
@@ -215,11 +243,13 @@ class AppZustand {
         return;
       }
       const vonDraussen = this.bildschirm.name !== 'insel' && this.bildschirm.name !== 'bauplatz' && this.bildschirm.name !== 'andenken';
-      if (z.bisMs !== null && vonDraussen) this.melde(`Bauzeit: noch ${Math.max(1, Math.round((z.bisMs - Date.now()) / 60000))} Minuten.`);
+      if (z.bisMs !== null && vonDraussen) this.melde(`Bauzeit: noch ${mehrzahl(Math.max(1, Math.round((z.bisMs - Date.now()) / 60000)), 'Minute', 'Minuten')}.`);
     }
     void this.sprache.stopp();
     this.spielzeitTakt();
     this.bildschirm = b;
+    // Auch wer ohne Umweg über den Jahrmarkt weiterspielt, bekommt vor der Runde die Aufträge von heute
+    if (this.profil && !OHNE_SPIELZEIT.has(b.name)) this.auftraegeSicherstellen();
   }
 
   /** Schulversion: Ist die Bauzeit um, geht es zurück auf den Jahrmarkt (Bauinsel speichert beim Verlassen). */

@@ -57,6 +57,20 @@ export function klasseLoeschen(b: Datenbestand, id: string, profileAuch: boolean
   return { ...mitSchule(b, { ...s, klassen: s.klassen.filter((k) => k.id !== id), auftraege: s.auftraege.filter((a) => a.klasse !== id) }), profile, aktiv };
 }
 
+/**
+ * Zu lange Namen auf „Vorname + Anfangsbuchstabe“ kürzen, wie es der Lehrerbereich auch zum Eintragen empfiehlt:
+ * „Maximilian Alexander von Berg“ → „Maximilian B.“, „Anna Lena Müller-Lüdenscheidt“ → „Anna Lena M.“.
+ */
+export function kurzerName(name: string): string {
+  const ganz = name.replace(/\s+/g, ' ').trim();
+  if ([...ganz].length <= MAX_NAME) return bereinigeName(ganz);
+  const woerter = ganz.split(' ');
+  const initiale = [...(woerter.length > 1 ? (woerter.pop() ?? '') : '')][0];
+  if (!initiale) return bereinigeName(ganz);
+  while (woerter.length > 1 && [...woerter.join(' ')].length > MAX_NAME - 3) woerter.pop();
+  return bereinigeName(`${[...woerter.join(' ')].slice(0, MAX_NAME - 3).join('').trim()} ${initiale.toUpperCase()}.`);
+}
+
 export interface Namensliste {
   namen: string[];
   /** Leere Zeilen, doppelte Namen und zu lange Namen (gekürzt). */
@@ -66,19 +80,32 @@ export interface Namensliste {
 
 /**
  * Namensliste aus einem eingefügten Text: eine Zeile pro Kind (auch Kommas oder Semikolons trennen,
- * damit eine Zeile aus einer Tabelle passt). Doppelte fallen weg, zu lange werden gekürzt.
+ * damit eine Zeile aus einer Tabelle passt). Doppelte fallen weg, zu lange werden gekürzt (siehe `kurzerName`).
  */
 export function namenAusText(textInhalt: string, vorhanden: readonly string[] = []): Namensliste {
   const roh = textInhalt.split(/[\n\r;,\t]+/).map((z) => z.trim()).filter((z) => z.length > 0);
   const namen: string[] = [];
   const doppelt: string[] = [];
   const gekuerzt: string[] = [];
+  /** Volle Namen der angenommenen Kinder, in derselben Reihenfolge wie `namen`. */
+  const voll: string[] = [];
+  const vergeben = (n: string) => [...vorhanden, ...namen].some((v) => gleich(v, n));
   for (const z of roh) {
-    const n = bereinigeName(z);
+    const ganz = z.replace(/\s+/g, ' ');
+    let n = kurzerName(z);
     if (!n) continue;
-    if ([...z.replace(/\s+/g, ' ')].length > MAX_NAME) gekuerzt.push(n);
-    if ([...vorhanden, ...namen].some((v) => gleich(v, n))) doppelt.push(n);
-    else namen.push(n);
+    // „Maximilian Alexander“ und „Maximilian Alexandra“ werden gekürzt gleich, sind aber zwei Kinder: „Maximilian A. 2“
+    if (namen.some((v) => gleich(v, n)) && !voll.some((v) => gleich(v, ganz)) && [...ganz].length > MAX_NAME) {
+      const kurz = n;
+      for (let i = 2; vergeben(n); i++) n = `${[...kurz].slice(0, MAX_NAME - 1 - String(i).length).join('').trim()} ${i}`;
+    }
+    if (vergeben(n)) {
+      doppelt.push(n);
+      continue;
+    }
+    if ([...ganz].length > MAX_NAME) gekuerzt.push(n);
+    namen.push(n);
+    voll.push(ganz);
   }
   return { namen, doppelt, gekuerzt };
 }

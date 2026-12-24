@@ -33,7 +33,11 @@ export const STANDARD_TEMPO = 1.1;
 /** Ersetzt Zeichen, die Sprachausgaben uneinheitlich lesen. */
 export function sprechbar(text: string): string {
   return text
+    // „1 000“ ist eine Zahl, nicht „eins, null“
+    .replace(/(\d)[\u202f\u00a0](?=\d{3}(?!\d))/g, '$1')
     .replace(/·/g, ' mal ')
+    // Uhrzeit vor „geteilt durch“: „7:35 Uhr“ → „7 Uhr 35“, „18:00 Uhr“ → „18 Uhr“
+    .replace(/(\d{1,2}):([0-5]\d)\s*Uhr/g, (_, h: string, m: string) => (m === '00' ? `${Number(h)} Uhr` : `${Number(h)} Uhr ${Number(m)}`))
     .replace(/(\d)\s*:\s*(\d)/g, '$1 geteilt durch $2')
     .replace(/_/g, ' wie viel ')
     .replace(/\s+/g, ' ')

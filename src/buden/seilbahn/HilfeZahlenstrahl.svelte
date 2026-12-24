@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
   import { zahlText } from '../../domain/aufgaben/stellenwert';
   import type { ZahlenstrahlAufgabe } from '../../domain/aufgaben/typen';
   import HilfeRahmen from '../gemeinsam/HilfeRahmen.svelte';
@@ -28,7 +29,7 @@
   frage="Welche Zahl gehört an den Pfeil?"
   texte={[
     `${a.form === 'ziehen' ? 'Deine Gondel hielt bei' : 'Du hast'} ${gewaehlt} ${a.form === 'ziehen' ? '' : 'gewählt'}. Von ${basis} bis ${naechsteBeschriftung} sind ${zwischen} Abschnitte. Ein Strich ist also ${s.schritt} weiter.`,
-    `Von ${basis} aus gehen wir ${weiter} Striche weiter, immer plus ${s.schritt}.`,
+    `Von ${basis} aus gehen wir ${mehrzahl(weiter, 'Strich', 'Striche')} weiter, immer plus ${s.schritt}.`,
     'Jetzt du: Welche Zahl gehört an den Pfeil?',
   ]}
   format={zahlText}

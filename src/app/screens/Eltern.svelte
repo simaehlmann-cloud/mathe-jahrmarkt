@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
+  import { onDestroy } from 'svelte';
   import { BUDEN, STUFEN, STUFEN_NAME } from '../../domain/buden';
   import { istGeschafft } from '../../domain/fortschritt/fortschritt';
   import { ausfuehrlicheElternansicht } from '../../domain/fortschritt/kaufgrenze';
@@ -24,6 +26,24 @@
     { id: 'profile', name: 'Profile und Sicherung' },
     { id: 'ueber', name: 'Über die App' },
   ];
+
+  /** Ohne Eingabe (auch im Hintergrund) schließt sich der Elternbereich nach dieser Zeit von selbst, wie der Lehrerbereich. */
+  const AUTO_ZU_MS = 5 * 60_000;
+  let letzteEingabe = Date.now();
+  const merken = () => (letzteEingabe = Date.now());
+  const pruefeRuhe = () => {
+    if (offen && !kaufLaeuft && !pdfLaeuft && document.visibilityState !== 'hidden' && Date.now() - letzteEingabe > AUTO_ZU_MS) verlassen();
+  };
+  const ruheUhr = setInterval(pruefeRuhe, 15_000);
+  document.addEventListener('pointerdown', merken, true);
+  document.addEventListener('keydown', merken, true);
+  document.addEventListener('visibilitychange', pruefeRuhe);
+  onDestroy(() => {
+    clearInterval(ruheUhr);
+    document.removeEventListener('pointerdown', merken, true);
+    document.removeEventListener('keydown', merken, true);
+    document.removeEventListener('visibilitychange', pruefeRuhe);
+  });
 
   let offen = $state(false);
   let reiter = $state<Reiter>('bericht');
@@ -63,6 +83,7 @@
     } catch {
       app.melde('Der Bericht ließ sich gerade nicht erstellen.');
     } finally {
+      merken();
       pdfLaeuft = false;
     }
   }
@@ -75,7 +96,8 @@
         app.aendere((b) => ({ ...b, paket: { gekauft: true, seit: Date.now() } }));
         app.melde('Danke! Das Zusatzpaket ist freigeschaltet.');
       } else if (e === 'ausstehend') {
-        app.melde('Der Kauf wartet noch auf die Zahlung. Sobald sie da ist, wird das Paket freigeschaltet.');
+        app.kaufAusstehend = true;
+        app.melde('Der Kauf wartet noch auf die Freigabe oder Zahlung. Danach schaltet sich das Paket von selbst frei.');
       } else if (e === 'nichtVerfuegbar') {
         app.melde('Der Kauf ist gerade nicht möglich. Bitte prüfen Sie die Internetverbindung und das Store-Konto.');
       } else if (e === 'nichtGefunden') {
@@ -84,6 +106,7 @@
         app.melde(`Der Kauf hat nicht geklappt. Bitte später erneut versuchen.${app.kauf.letzterFehler ? ` (Store: ${app.kauf.letzterFehler})` : ''}`);
       }
     } finally {
+      merken();
       kaufLaeuft = false;
     }
   }
@@ -140,7 +163,7 @@
 </script>
 
 {#if !offen}
-  <Elternsperre onoffen={() => (offen = true)} onabbrechen={verlassen} />
+  <Elternsperre onoffen={() => { merken(); offen = true; }} onabbrechen={verlassen} />
 {:else}
   <div class="eltern">
     <header>
@@ -173,7 +196,7 @@
               {bericht.runden === 1 ? '1 Runde' : `${bericht.runden} Runden`}, zusammen
               {bericht.gesamtMinuten < 1 ? 'weniger als eine Minute' : bericht.gesamtMinuten === 1 ? 'etwa 1 Minute' : `etwa ${bericht.gesamtMinuten} Minuten`}.
             </p>
-            <div class="tage" role="img" aria-label="Spielzeit pro Tag: {bericht.minutenProTag.map((t) => `${t.minuten} Minuten`).join(', ')}">
+            <div class="tage" role="img" aria-label="Spielzeit pro Tag: {bericht.minutenProTag.map((t) => mehrzahl(t.minuten, 'Minute', 'Minuten')).join(', ')}">
               {#each bericht.minutenProTag as t (t.tag)}
                 {@const max = Math.max(10, ...bericht.minutenProTag.map((x) => x.minuten))}
                 <div class="tag">

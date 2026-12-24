@@ -195,7 +195,7 @@
     position: absolute;
     top: -55%;
     font-size: 0.7em;
-    color: var(--wiese);
+    color: var(--wiese-dunkel);
   }
   .linie {
     height: 6px;
@@ -205,8 +205,8 @@
     position: absolute;
     bottom: 12%;
     transform: rotate(-12deg);
-    border: 3px solid var(--wiese);
-    color: var(--wiese);
+    border: 3px solid var(--wiese-dunkel);
+    color: var(--wiese-dunkel);
     font-weight: 900;
     padding: 2px 10px;
     border-radius: 8px;

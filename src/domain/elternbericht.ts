@@ -112,6 +112,12 @@ export function berichtDateiname(name: string, jetzt: number): string {
     .replace(/ö/g, 'oe')
     .replace(/ü/g, 'ue')
     .replace(/ß/g, 'ss')
+    // „Şeyma“ → „seyma“, „Łukasz“ → „lukasz“, statt Buchstaben zu verlieren
+    .replace(/ł/g, 'l')
+    .replace(/đ/g, 'd')
+    .replace(/ı/g, 'i')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   const d = new Date(jetzt);

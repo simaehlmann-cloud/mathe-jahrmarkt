@@ -2,6 +2,7 @@ import type { Stufe } from '../buden';
 import type { Rng } from '../rng';
 import type { Fehler } from './auswahl';
 import { auswahlAufgabe, codeAuswahl, euro } from './baukasten';
+import { zahlText } from './stellenwert';
 import type { AuswahlAufgabe } from './typen';
 
 /** Größenmarkt (KC: Größen und Messen): Geld, Längen, Gewichte, Hohlmaße, Zeit. */
@@ -136,7 +137,7 @@ const DINGE: Ding[] = [
   D('Ein Hund', 'Wie schwer ist ein mittelgroßer Hund?', 'Ein mittelgroßer Hund wiegt ungefähr {}.', 20, 'kg', ['g', 't'], 'gewicht'),
   D('Ein Ei', 'Wie schwer ist ein Hühnerei?', 'Ein Hühnerei wiegt ungefähr {}.', 60, 'g', ['kg', 't'], 'gewicht'),
   D('Ein Eimer Wasser', 'Wie viel passt in einen Putzeimer?', 'In einen Putzeimer passen ungefähr {}.', 10, 'l', ['ml'], 'volumen'),
-  D('Eine Trinkflasche', 'Wie viel passt in eine Trinkflasche für die Schule?', 'In eine Trinkflasche passt ungefähr {}.', 500, 'ml', ['l'], 'volumen'),
+  D('Eine Trinkflasche', 'Wie viel passt in eine Trinkflasche für die Schule?', 'In eine Trinkflasche passen ungefähr {}.', 500, 'ml', ['l'], 'volumen'),
   D('Ein Esslöffel', 'Wie viel passt in einen Esslöffel?', 'In einen Esslöffel passen ungefähr {}.', 15, 'ml', ['l'], 'volumen'),
   D('Ein Aquarium', 'Wie viel Wasser passt in ein kleines Aquarium?', 'In ein kleines Aquarium passen ungefähr {}.', 60, 'l', ['ml'], 'volumen'),
   D('Eine Tasse', 'Wie viel passt in eine Tasse?', 'In eine Tasse passen ungefähr {}.', 250, 'ml', ['l'], 'volumen'),
@@ -161,7 +162,7 @@ export function baueSchaetzen(stufe: Stufe, rng: Rng, form?: string): AuswahlAuf
   const arten = stufe === 'bronze' ? ['laenge'] : stufe === 'silber' ? ['gewicht', 'volumen'] : ['zeit'];
   const f = pickForm(arten, form, rng);
   const ding = rng.pick(DINGE.filter((d) => d.art === f));
-  const texte = [`${ding.wert} ${ding.einheit}`, ...ding.falsch.map((e) => `${ding.wert} ${e}`), `${ding.wert * 10} ${ding.einheit}`, `${ding.wert * 100} ${ding.einheit}`].slice(0, 4);
+  const texte = [`${ding.wert} ${ding.einheit}`, ...ding.falsch.map((e) => `${ding.wert} ${e}`), `${zahlText(ding.wert * 10)} ${ding.einheit}`, `${zahlText(ding.wert * 100)} ${ding.einheit}`].slice(0, 4);
   const c = codeAuswahl(texte, 0, rng);
   return auswahlAufgabe(
     {
@@ -178,6 +179,36 @@ export function baueSchaetzen(stufe: Stufe, rng: Rng, form?: string): AuswahlAuf
 /* ---------- Uhr-Karussell ---------- */
 
 export const uhrText = (min: number): string => `${Math.floor(min / 60) % 24}:${String(min % 60).padStart(2, '0')} Uhr`;
+
+/**
+ * Stunde (0 bis 11) aus dem Winkel, an den das Kind den kurzen Zeiger zieht. Der Zeiger wandert mit den Minuten
+ * weiter (bei „halb 8“ steht er zwischen 7 und 8), deshalb zählt der Minutenanteil mit – sonst spränge er beim
+ * Loslassen eine Stunde vor. Steht der lange Zeiger noch auf 12, gehört „genau zwischen 7 und 8“ zu 7.
+ */
+export function stundeAusWinkel(grad: number, minute: number): number {
+  const stunden = (grad - minute * 0.5) / 30;
+  const h = Math.floor(stunden + (minute === 0 ? 0.3 : 0.5));
+  return ((h % 12) + 12) % 12;
+}
+
+/**
+ * Welchen Zeiger greift das Kind? Außen immer den langen. Nahe der Mitte den, der näher am Finger liegt; liegen
+ * beide (fast) übereinander, den kurzen – am Anfang stehen beide auf 12, und außen ist der lange noch zu fassen.
+ */
+export function gegriffenerZeiger(grad: number, zeit: number, naheMitte: boolean): 'minute' | 'stunde' {
+  if (!naheMitte) return 'minute';
+  const abstand = (ziel: number): number => Math.abs(((grad - ziel + 540) % 360) - 180);
+  const kurz = abstand((zeit * 0.5) % 360);
+  return kurz <= 15 || kurz < abstand((zeit % 60) * 6) ? 'stunde' : 'minute';
+}
+
+/** Wo der kurze Zeiger steht, in Worten: bei „halb“ genau zwischen zwei Stunden. */
+export function kurzerZeigerText(stunde: number, minute: number): string {
+  const naechste = (stunde % 12) + 1;
+  if (minute === 0) return `zeigt genau auf ${stunde}`;
+  if (minute === 30) return `steht genau zwischen ${stunde} und ${naechste}`;
+  return minute < 30 ? `steht ein Stück hinter der ${stunde}` : `steht zwischen ${stunde} und ${naechste}, näher an der ${naechste}`;
+}
 
 export function baueUhr(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgabe {
   const f = pickForm(stufe === 'bronze' ? ['viertel'] : stufe === 'silber' ? ['minuten'] : ['spanne'], form, rng);
@@ -222,7 +253,7 @@ export function baueUhr(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgabe {
       format: (w) => uhrText(w),
       kompetenz: 'groessen', dimension: f === 'viertel' ? 'wissen' : 'sicherheit',
       idee: 'Der kurze Zeiger zeigt die Stunde, der lange die Minuten. Jede Zahl auf dem Ziffernblatt sind 5 Minuten für den langen Zeiger.',
-      schritte: [`Der kurze Zeiger ist bei ${stunde}${minute >= 30 ? ` (schon fast bei ${(stunde % 12) + 1})` : ''}.`, `Der lange Zeiger zeigt ${minute} Minuten.`, `Also ${uhrText(zeit)}${lesen ? ` (${lesen})` : ''}.`],
+      schritte: [`Der kurze Zeiger ${kurzerZeigerText(stunde, minute)}.`, `Der lange Zeiger zeigt ${minute} Minuten.`, `Also ${uhrText(zeit)}${lesen ? ` (${lesen})` : ''}.`],
       daten: { min: zeit, raster: minute % 5 ? 1 : 5, anzeige: 'uhr' },
     },
     rng,
@@ -240,22 +271,22 @@ function paare(stufe: Stufe, rng: Rng): Paar {
   if (stufe === 'bronze') {
     const m = rng.int(1, 9);
     const cm = rng.int(1, 9) * 10 + rng.int(1, 9);
-    if (rng.next() < 0.5) return { links: `${m} m ${cm} cm`, rechts: `${m * 100 + cm} cm`, falsch: [`${m * 1000 + cm} cm`, `${m * 10 + cm} cm`, `${m + cm} cm`] };
+    if (rng.next() < 0.5) return { links: `${m} m ${cm} cm`, rechts: `${m * 100 + cm} cm`, falsch: [`${zahlText(m * 1000 + cm)} cm`, `${m * 10 + cm} cm`, `${m + cm} cm`] };
     const e = rng.int(1, 9);
     const ct = rng.int(1, 9) * 10 + rng.pick([0, 5]);
-    return { links: `${e} € ${ct} ct`, rechts: `${e * 100 + ct} ct`, falsch: [`${e * 10 + ct} ct`, `${e * 1000 + ct} ct`, `${e + ct} ct`] };
+    return { links: `${e} € ${ct} ct`, rechts: `${e * 100 + ct} ct`, falsch: [`${e * 10 + ct} ct`, `${zahlText(e * 1000 + ct)} ct`, `${e + ct} ct`] };
   }
   if (stufe === 'silber') {
     const k = rng.int(1, 9);
     const g = rng.int(1, 9) * 100 + rng.pick([0, 50]);
-    if (rng.next() < 0.5) return { links: `${k} kg ${g} g`, rechts: `${k * 1000 + g} g`, falsch: [`${k * 100 + g} g`, `${k * 10000 + g} g`, `${k}${g} kg`] };
-    return { links: `${k} l ${g} ml`, rechts: `${k * 1000 + g} ml`, falsch: [`${k * 100 + g} ml`, `${k * 10000 + g} ml`, `${k}${g} l`] };
+    if (rng.next() < 0.5) return { links: `${k} kg ${g} g`, rechts: `${zahlText(k * 1000 + g)} g`, falsch: [`${zahlText(k * 100 + g)} g`, `${zahlText(k * 10000 + g)} g`, `${zahlText(k * 1000 + g)} kg`] };
+    return { links: `${k} l ${g} ml`, rechts: `${zahlText(k * 1000 + g)} ml`, falsch: [`${zahlText(k * 100 + g)} ml`, `${zahlText(k * 10000 + g)} ml`, `${zahlText(k * 1000 + g)} l`] };
   }
   const v = rng.pick([
-    () => { const a = rng.int(1, 9); return { links: `${a},5 km`, rechts: `${a * 1000 + 500} m`, falsch: [`${a * 100 + 5} m`, `${a * 1000 + 5} m`, `${a * 10 + 5} m`] }; },
-    () => { const a = rng.int(1, 9); const b = rng.int(10, 95); return { links: `${a},${String(b).padStart(2, '0')} €`, rechts: `${a * 100 + b} ct`, falsch: [`${a * 10 + b} ct`, `${a * 1000 + b} ct`, `${a + b} ct`] }; },
+    () => { const a = rng.int(1, 9); return { links: `${a},5 km`, rechts: `${zahlText(a * 1000 + 500)} m`, falsch: [`${a * 100 + 5} m`, `${zahlText(a * 1000 + 5)} m`, `${a * 10 + 5} m`] }; },
+    () => { const a = rng.int(1, 9); const b = rng.int(10, 95); return { links: `${a},${String(b).padStart(2, '0')} €`, rechts: `${a * 100 + b} ct`, falsch: [`${a * 10 + b} ct`, `${zahlText(a * 1000 + b)} ct`, `${a + b} ct`] }; },
     () => { const a = rng.int(1, 4); return { links: `${a} h ${15} min`, rechts: `${a * 60 + 15} min`, falsch: [`${a * 100 + 15} min`, `${a + 15} min`, `${a * 10 + 15} min`] }; },
-    () => { const a = rng.int(1, 9); return { links: `${a},25 kg`, rechts: `${a * 1000 + 250} g`, falsch: [`${a * 100 + 25} g`, `${a * 1000 + 25} g`, `${a * 10 + 25} g`] }; },
+    () => { const a = rng.int(1, 9); return { links: `${a},25 kg`, rechts: `${zahlText(a * 1000 + 250)} g`, falsch: [`${a * 100 + 25} g`, `${zahlText(a * 1000 + 25)} g`, `${a * 10 + 25} g`] }; },
   ]);
   return v();
 }
@@ -270,7 +301,7 @@ export function baueMemory(stufe: Stufe, rng: Rng, form?: string): AuswahlAufgab
     {
       bude: 'umrechnungsmemory', form: stufe, stufe, text: `${p.links} = ?`, sprechtext: `Welche Karte passt zu ${p.links}?`,
       ...c, kompetenz: 'groessen', dimension: 'sicherheit',
-      idee: 'Merke dir: 1 m = 100 cm, 1 € = 100 ct, 1 kg = 1 000 g, 1 l = 1 000 ml, 1 km = 1 000 m, 1 h = 60 min.',
+      idee: 'Merke dir: 1 m = 100 cm, 1 € = 100 ct, 1 kg = 1 000 g, 1 l = 1 000 ml, 1 km = 1 000 m, 1 h = 60 min.',
       schritte: [`${p.links} = ${p.rechts}`],
       daten: { links: p.links },
     },
@@ -298,7 +329,7 @@ export function baueAchterbahn(stufe: Stufe, rng: Rng, form?: string): AuswahlAu
     return auswahlAufgabe(
       {
         bude: 'achterbahn', form: f, stufe, text: 'Schienen für die ganze Runde!', sprechtext: `Die Bahn fährt außen um ${figur}. Lege genau so viele Meter Schienen, wie die ganze Runde lang ist.`,
-        antwort: u, fehler, schritt: 10, format: (w) => `${w} m`, frei: true,
+        antwort: u, fehler, schritt: 10, format: (w) => `${zahlText(w)} m`, frei: true,
         kompetenz: 'groessen', dimension: 'anwendung',
         idee: 'Die Runde geht an allen vier Seiten entlang. Gegenüberliegende Seiten sind gleich lang.',
         schritte: [`${a} m + ${b} m + ${a} m + ${b} m = ${u} m`],
@@ -317,15 +348,15 @@ export function baueAchterbahn(stufe: Stufe, rng: Rng, form?: string): AuswahlAu
       { wert: (km ? 1000 : 100) - (gebaut % 100), fehlerArt: 'sonstige' },
       { wert: fehlt - 10, fehlerArt: 'uebertrag' },
     ];
-    const zeige = (w: number) => (km ? `${w} m` : `${Math.floor(w / 100)} m ${w % 100} cm`.replace(/^0 m /, ''));
+    const zeige = (w: number) => (km ? `${zahlText(w)} m` : `${Math.floor(w / 100)} m ${w % 100} cm`.replace(/^0 m /, ''));
     return auswahlAufgabe(
       {
         bude: 'achterbahn', form: f, stufe, text: 'Lege das fehlende Stück!',
         sprechtext: km ? `Die Bahn soll einen Kilometer lang werden. ${gebaut} Meter sind gebaut. Lege die fehlenden Schienen.` : `Das Modell soll 3 Meter lang werden. ${zeige(gebaut)} sind gebaut. Lege die fehlenden Schienen.`,
         antwort: fehlt, fehler: fehler.filter((x) => x.wert > 0), schritt: 10, format: (w) => zeige(w), frei: true,
         kompetenz: 'groessen', dimension: 'anwendung',
-        idee: km ? '1 km sind 1 000 m. Ergänze bis 1 000.' : '1 m sind 100 cm, 3 m also 300 cm. Ergänze bis 300 cm.',
-        schritte: [`${gebaut} + ${fehlt} = ${ziel}`, `Es fehlen ${zeige(fehlt)}.`],
+        idee: km ? '1 km sind 1 000 m. Ergänze bis 1 000.' : '1 m sind 100 cm, 3 m also 300 cm. Ergänze bis 300 cm.',
+        schritte: [`${gebaut} + ${fehlt} = ${zahlText(ziel)}`, `Es fehlen ${zeige(fehlt)}.`],
         daten: km ? { teile: [gebaut, fehlt], ziel, gebaut, stuecke: [100, 50, 10], anzeige: 'einheit', einheit: 'm' } : { teile: [gebaut, fehlt], ziel, gebaut, stuecke: [100, 50, 10, 5, 1], anzeige: 'mcm' },
       },
       rng,

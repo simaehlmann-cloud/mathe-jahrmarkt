@@ -6,13 +6,18 @@
   const folge = $derived((d.folge as string[] | undefined) ?? []);
   const luecke = $derived(Number(d.luecke ?? -1));
   const nummern = $derived(d.nummern === true);
-  const FARBEN = ['#e23a4e', '#3c78d8', '#3fae6a', '#7b5ea7'];
+  const FARBEN = ['#d92f45', '#3c78d8', '#2f7d47', '#7b5ea7'];
+  // Gleiches Bild, gleiche Farbe: Die Farbe gehört zum Muster. Dreht oder spiegelt sich ein Bild, bleibt es einfarbig.
+  const zeichen = $derived([...new Set(folge)]);
+  const einfarbig = $derived(aufgabe.art === 'auswahl' && (aufgabe.form === 'drehfolge' || aufgabe.form === 'abbildung'));
+  const farbe = (z: string): string => FARBEN[einfarbig ? 1 : Math.max(0, zeichen.indexOf(z)) % FARBEN.length] ?? '#1f2a6b';
+  const antwortBild = $derived(zustand === 'richtig' && gewaehlt !== null ? (aufgabe.labels?.[gewaehlt] ?? '?') : '?');
 </script>
 
-<div class="bahn" role="img" aria-label="Bandornament: {folge.map((z, i) => (i === luecke ? 'Lücke' : z)).join(' ')}">
+<div class="bahn" style="--n: {folge.length}" role="img" aria-label="Bandornament: {folge.map((z, i) => (i === luecke ? 'Lücke' : z)).join(' ')}">
   {#each folge as z, i (i)}
     <div class="feld" class:luecke={i === luecke} class:markiert={nummern && gewaehlt === i + 1}>
-      <span style="color: {FARBEN[i % 2 === 0 ? 0 : 1]}">{i === luecke ? (zustand === 'richtig' && gewaehlt !== null ? (aufgabe.labels?.[gewaehlt] ?? '?') : '?') : z}</span>
+      <span style="color: {i === luecke && antwortBild === '?' ? '#1f2a6b' : farbe(i === luecke ? antwortBild : z)}">{i === luecke ? antwortBild : z}</span>
       {#if nummern}<small>{i + 1}</small>{/if}
     </div>
   {/each}
@@ -20,23 +25,25 @@
 
 <style>
   .bahn {
-    display: flex;
-    flex-wrap: wrap;
+    /* Immer alle Bilder in einer Reihe, auch auf schmalen Handys: Ein Band hat keine zweite Zeile */
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 52px));
     justify-content: center;
-    gap: 4px;
-    padding: 14px 10px;
+    gap: clamp(1px, 0.8vw, 4px);
+    width: 100%;
+    padding: 14px clamp(4px, 2vw, 10px);
     background: repeating-linear-gradient(90deg, #fffdf7 0 30px, #f6e7c8 30px 60px);
     border-top: 10px solid #e23a4e;
     border-bottom: 10px solid #e23a4e;
     border-radius: 8px;
   }
   .feld {
-    width: clamp(34px, 9vw, 52px);
     aspect-ratio: 1;
     display: grid;
     place-items: center;
     position: relative;
-    font-size: clamp(1.6rem, 6vw, 2.4rem);
+    font-size: clamp(18px, 6.4vw, 38px);
+    line-height: 1;
     border-radius: 8px;
   }
   .feld.luecke {

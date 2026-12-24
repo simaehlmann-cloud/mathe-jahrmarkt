@@ -4,6 +4,7 @@
  */
 import { symbolName } from '../domain/bildpasswort';
 import { symbolSvg } from '../app/grafik/bildsymbole';
+import { pdfSchrift, zusammengesetzt } from '../../services/pdfschrift';
 
 export interface Kaertchen {
   name: string;
@@ -13,7 +14,7 @@ export interface Kaertchen {
 
 const TINTE: [number, number, number] = [31, 42, 107];
 const WEICH: [number, number, number] = [90, 98, 140];
-const ROT: [number, number, number] = [226, 58, 78];
+const ROT: [number, number, number] = [217, 47, 69];
 
 async function symbolBild(id: string): Promise<string> {
   const img = new Image();
@@ -28,10 +29,12 @@ async function symbolBild(id: string): Promise<string> {
 }
 
 /** PDF mit einem Kärtchen je Kind. */
-export async function klassensatzPdf(karten: readonly Kaertchen[]): Promise<Uint8Array> {
+export async function klassensatzPdf(liste: readonly Kaertchen[]): Promise<Uint8Array> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   doc.setProperties({ title: 'Mathe-Jahrmarkt – Bildpasswörter', creator: 'Mathe-Jahrmarkt' });
+  const karten = zusammengesetzt(liste);
+  const schrift = await pdfSchrift(doc, karten.flatMap((k) => [k.name, k.klasse]));
   const bilder = new Map<string, string>();
   for (const id of new Set(karten.flatMap((k) => k.passwort))) bilder.set(id, await symbolBild(id));
 
@@ -53,7 +56,7 @@ export async function klassensatzPdf(karten: readonly Kaertchen[]): Promise<Uint
     // Kopf
     doc.setFillColor(...ROT);
     doc.rect(x + 3, y + 3, B - 6, 7, 'F');
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(schrift, 'bold');
     doc.setFontSize(9);
     doc.setTextColor(255, 255, 255);
     doc.text('Mathe-Jahrmarkt', x + 5, y + 7.8);
@@ -62,7 +65,7 @@ export async function klassensatzPdf(karten: readonly Kaertchen[]): Promise<Uint
     doc.setTextColor(...TINTE);
     doc.setFontSize(17);
     doc.text((doc.splitTextToSize(k.name, B - 10) as string[])[0] ?? '', x + 5, y + 19);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(schrift, 'normal');
     doc.setFontSize(9);
     doc.setTextColor(...WEICH);
     doc.text('Dein Bildpasswort – tippe die Bilder in dieser Reihenfolge:', x + 5, y + 25);
@@ -80,7 +83,7 @@ export async function klassensatzPdf(karten: readonly Kaertchen[]): Promise<Uint
       if (bild) doc.addImage(bild, 'PNG', fx + 3, fy + 3, feld - 6, feld - 6, `symbol-${id}`, 'FAST');
       doc.setFillColor(...TINTE);
       doc.circle(fx + 3.2, fy + 3.2, 2.6, 'F');
-      doc.setFont('helvetica', 'bold');
+      doc.setFont(schrift, 'bold');
       doc.setFontSize(8);
       doc.setTextColor(255, 255, 255);
       doc.text(String(j + 1), fx + 3.2, fy + 4.3, { align: 'center' });
@@ -88,7 +91,7 @@ export async function klassensatzPdf(karten: readonly Kaertchen[]): Promise<Uint
       doc.setFontSize(9);
       doc.text(symbolName(id), fx + feld / 2, fy + feld + 4.5, { align: 'center' });
     });
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(schrift, 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...WEICH);
     doc.text('Mein iPad: ________', x + 5, y + H - 3.5);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { zahlText } from '../../domain/aufgaben/stellenwert';
   import type { Aufgabe } from '../../domain/aufgaben/typen';
 
   /**
@@ -9,7 +10,7 @@
     aufgabe,
     gesperrt,
     onwahl,
-    format = (n: number) => String(n),
+    format = zahlText,
     markiert = null,
     richtig = false,
     spalten = 2,

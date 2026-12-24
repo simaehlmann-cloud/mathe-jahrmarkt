@@ -85,7 +85,7 @@
     );
     const teile = [`${angelegt} ${angelegt === 1 ? 'Kind' : 'Kinder'} angelegt`];
     if (v.doppelt.length) teile.push(`schon vorhanden: ${v.doppelt.join(', ')}`);
-    if (v.gekuerzt.length) teile.push(`auf ${MAX_NAME} Zeichen gekürzt: ${v.gekuerzt.join(', ')}`);
+    if (v.gekuerzt.length) teile.push(`gekürzt (höchstens ${MAX_NAME} Zeichen): ${v.gekuerzt.join(', ')}`);
     if (uebersprungen.length) teile.push(`kein Platz mehr (höchstens ${MAX_PROFILE_SCHULE} je iPad): ${uebersprungen.join(', ')}`);
     const satz = teile.join('; ');
     ergebnis = satz.endsWith('.') ? satz : `${satz}.`;

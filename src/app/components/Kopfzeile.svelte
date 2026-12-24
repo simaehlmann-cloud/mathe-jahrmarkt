@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mehrzahl } from '../../domain/mehrzahl';
   import type { Snippet } from 'svelte';
   import Figur from '../grafik/Figur.svelte';
   import { app, type Bildschirm } from '../zustand.svelte';
@@ -22,7 +23,7 @@
 </script>
 
 <header>
-  <div class="links">
+  <div class="links" class:mit-knopf={zurueck}>
     {#if zurueck}
       <button class="rund" onclick={zurueck} aria-label="Zurück"><Icon name="zurueck" /></button>
     {/if}
@@ -77,7 +78,7 @@
         <Figur figur={p.figur} groesse={52} aussehen={p.aussehen} />
         <div>
           <strong>{p.name}</strong>
-          <span class="rang"><Icon name="stern" groesse={16} /> {r?.name} · {r?.sterne} Sterne</span>
+          <span class="rang"><Icon name="stern" groesse={16} /> {r?.name} · {mehrzahl(r?.sterne ?? 0, 'Stern', 'Sterne')}</span>
           {#if r?.naechster}<small>noch {r.fehlen} bis {r.naechster}</small>{/if}
         </div>
       </div>
@@ -127,7 +128,16 @@
   .links > :global(.rund) {
     flex: none;
   }
+  /* Der Zurück-Knopf behält immer seinen Platz, auch neben vielen Talern und einem langen Namen */
+  .links.mit-knopf {
+    min-width: 48px;
+  }
+  /* Wird es eng (kleines Handy, große Schrift), gibt der Name nach – Menü, Taler und Ton bleiben im Bild */
   .rechts {
+    flex: 0 1 auto;
+  }
+  .taler,
+  .menue-knopf {
     flex: none;
   }
   h1 {
@@ -168,6 +178,7 @@
     min-width: 0;
   }
   .spieler-knopf .name {
+    min-width: 0;
     max-width: 6.5em;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -347,7 +358,8 @@
     .spieler-knopf .name {
       font-size: 0.68rem;
       line-height: 1;
-      max-width: 4.4rem;
+      /* Nie breiter als der Knopf, sonst ragt der Name heraus */
+      max-width: min(4.4rem, 100%);
     }
     .spieler-knopf :global(svg:last-child) {
       display: none;
@@ -363,6 +375,34 @@
     .taler {
       font-size: 1rem;
       padding: 2px 8px 2px 4px;
+    }
+  }
+  /* Sehr schmal (iPhone SE der ersten Generation, geteilter Bildschirm): alles etwas enger, damit nichts übereinander liegt */
+  @media (max-width: 350px) {
+    header,
+    .links,
+    .rechts {
+      gap: 4px;
+    }
+    .taler {
+      font-size: 14px;
+      padding: 2px 6px 2px 3px;
+      gap: 2px;
+    }
+    .taler :global(svg) {
+      width: 20px;
+      height: 20px;
+    }
+    .schalter {
+      width: 29px;
+    }
+    .spieler-knopf {
+      padding: 1px 3px 2px;
+      min-width: 38px;
+    }
+    .menue-knopf {
+      min-width: 38px;
+      padding: 0 5px;
     }
   }
 </style>

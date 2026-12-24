@@ -33,7 +33,6 @@
   let fehlerInAufgabe = false;
   let aufgedeckt = $state<boolean[]>([]);
   let start = 0;
-  let ereignisse: Ereignis[] = [];
 
   let a = $derived(aufgaben[nr]);
   let s = $derived(a?.schritte[schritt]);
@@ -42,7 +41,6 @@
     aufgaben = knobelRunde(createRng(randomSeed()), stufe);
     nr = 0;
     ohneFehler = [];
-    ereignisse = [];
     neueAufgabe();
     phase = 'aufgabe';
   }
@@ -92,7 +90,7 @@
     }
     schritt = a.schritte.length;
     ohneFehler = [...ohneFehler, !fehlerInAufgabe];
-    ereignisse.push({
+    const ereignis: Ereignis = {
       t: Date.now(),
       bude: 'knobelzelt',
       kompetenz: a.kompetenz,
@@ -100,7 +98,11 @@
       richtig: !fehlerInAufgabe,
       ms: Math.round(performance.now() - start),
       gewertet: true,
-    });
+    };
+    // Jede Aufgabe gleich gutschreiben: Wer mittendrin geht, behält, was er sich erarbeitet hat
+    const taler = fehlerInAufgabe ? 0 : KNOBEL_TALER;
+    app.ereignisseAnhaengen([ereignis]);
+    app.aendereProfil((q) => ({ ...q, taler: q.taler + taler, bau: { ...q.bau, bloecke: q.bau.bloecke + 1 } }));
     if (!fehlerInAufgabe) app.spieleKlang('jubel');
   }
   function naechsteAufgabe() {
@@ -109,11 +111,17 @@
       neueAufgabe();
       return;
     }
-    const geloest = ohneFehler.filter(Boolean).length;
-    app.ereignisseAnhaengen(ereignisse);
-    app.aendereProfil((q) => ({ ...q, taler: q.taler + geloest * KNOBEL_TALER, bau: { ...q.bau, bloecke: q.bau.bloecke + aufgaben.length } }));
     app.wochenzielPruefen();
     phase = 'ende';
+  }
+  /** Zurück: aus einer Runde ins Zelt (Gelöstes ist schon gutgeschrieben), sonst auf den Jahrmarkt. */
+  function zurueck() {
+    if (phase === 'start') {
+      app.zeige({ name: 'jahrmarkt' });
+      return;
+    }
+    if (phase === 'aufgabe' || phase === 'forscher') app.wochenzielPruefen();
+    phase = 'start';
   }
 
   /* ---------- Rätsel der Woche ---------- */
@@ -138,7 +146,7 @@
 </script>
 
 {#if p}
-  <Kopfzeile titel="Knobelzelt" zurueck={() => (phase === 'start' ? app.zeige({ name: 'jahrmarkt' }) : (phase = 'start'))} />
+  <Kopfzeile titel="Knobelzelt" {zurueck} />
   <div class="zelt">
     {#if phase === 'start'}
       <div class="tafel karte">

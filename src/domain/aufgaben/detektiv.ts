@@ -95,12 +95,25 @@ export function falscheStelle(gezeigt: number, richtig: number): number {
   return -1;
 }
 
-/** Überschlag zur Kontrolle: auf die höchste Stelle der kleineren Zahl gerundet. */
+/** Überschlag zur Kontrolle: beide Zahlen auf Zehner gerundet (seit 0.20.3; vorher auf Hunderter, das war oft zu grob). */
 export function kontrollUeberschlag(op: Op, a: number, b: number): { a: number; b: number; ergebnis: number } {
-  const st = op === '·' ? 1 : 2;
-  const ra = runde(a, op === '·' ? 2 : st);
-  const rb = runde(b, st);
+  const ra = runde(a, 1);
+  const rb = runde(b, 1);
   return { a: ra, b: rb, ergebnis: op === '+' ? ra + rb : op === '−' ? ra - rb : ra * rb };
+}
+
+/** Beim Runden zweier Zahlen auf Zehner liegen Summe und Differenz höchstens so weit neben dem genauen Ergebnis. */
+export const UEBERSCHLAG_SPIELRAUM = 10;
+
+/**
+ * Kann `gezeigt` nach dem Überschlag stimmen? Ein richtiges Ergebnis kann immer stimmen; „nein“ heißt also sicher falsch.
+ * Plus und Minus: höchstens 10 neben dem Überschlag. Mal: zwischen dem Produkt der ab- und dem der aufgerundeten Zahlen.
+ */
+export function kannStimmen(op: Op, a: number, b: number, gezeigt: number): boolean {
+  if (op !== '·') return Math.abs(gezeigt - kontrollUeberschlag(op, a, b).ergebnis) <= UEBERSCHLAG_SPIELRAUM;
+  const ab = (n: number): number => Math.floor(n / 10) * 10;
+  const auf = (n: number): number => Math.ceil(n / 10) * 10;
+  return gezeigt >= ab(a) * ab(b) && gezeigt <= auf(a) * auf(b);
 }
 
 function fertig(op: Op, zahlen: number[], gezeigt: number, richtig: number, fehler: DetektivAufgabe['fehler']): DetektivAufgabe {

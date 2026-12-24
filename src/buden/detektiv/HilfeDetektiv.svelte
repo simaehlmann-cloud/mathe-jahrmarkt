@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app } from '../../app/zustand.svelte';
-  import { STIMMT, detektivRechnung, falscheStelle, kontrollUeberschlag, stelleName } from '../../domain/aufgaben/detektiv';
+  import { STIMMT, UEBERSCHLAG_SPIELRAUM, detektivRechnung, falscheStelle, kannStimmen, kontrollUeberschlag, stelleName } from '../../domain/aufgaben/detektiv';
   import { additionsSchritte, multiplikationsSchritte, subtraktionsSchritte } from '../../domain/aufgaben/schriftlich';
   import { zahlText } from '../../domain/aufgaben/stellenwert';
   import type { DetektivAufgabe } from '../../domain/aufgaben/typen';
@@ -48,7 +48,11 @@
     {#if schritt === 1}
       <p class="gross">{detektivRechnung(a)}</p>
       <p>Überschlag: {zahlText(u.a)} {a.op} {zahlText(u.b)} ≈ <strong>{zahlText(u.ergebnis)}</strong></p>
-      <p>Das Ergebnis {zahlText(a.gezeigt)} liegt {Math.abs(a.gezeigt - u.ergebnis) <= u.ergebnis * 0.15 ? 'in der Nähe. Ein kleiner Fehler kann trotzdem drin sein.' : 'weit weg. Da stimmt etwas nicht!'}</p>
+      {#if kannStimmen(a.op, x, y, a.gezeigt)}
+        <p>Das Ergebnis {zahlText(a.gezeigt)} kann also stimmen. Ein kleiner Fehler kann trotzdem drin sein.</p>
+      {:else}
+        <p>Das Ergebnis {zahlText(a.gezeigt)} liegt {a.op === '·' ? 'zu weit' : `mehr als ${UEBERSCHLAG_SPIELRAUM}`} daneben. Da stimmt etwas nicht!</p>
+      {/if}
     {:else if schritt === 2}
       <ol class="weg">
         {#each schritte as s, i (i)}<li>{s}</li>{/each}
